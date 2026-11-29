@@ -2,8 +2,8 @@
 
 **Feature ID**: `001-strata-platform`
 **Inputs**: [`./spec.md`](./spec.md), [`./plan.md`](./plan.md), ADR-0002～ADR-0006
-**Status**: Draft
-**Gate Status**: G1/G2 Pending（需独立评审会话确认）
+**Status**: Implementing
+**Gate Status**: G1/G2 Approved（2026-11-29，负责人评审批准）
 **Last Updated**: 2026-11-29
 
 ## 格式约定
@@ -41,7 +41,7 @@
 - [x] T016 [P] 决策模型接入抽象，补写 ADR-0003 in `docs/adr/0003-model-provider-abstraction.md`（AC: NFR-9）
 - [x] T017 决策 Java 版本与构建工具，补写 ADR-0005 in `docs/adr/0005-java-version-and-build-tool.md`（AC: N/A）
 
-**Checkpoint**：文档基线可评审；T007、T017 已结案。G1/G2 仍须独立评审确认，未确认前不得启动实现任务。
+**Checkpoint**：文档基线可评审；T007、T017 已结案；G1/G2 已于 2026-11-29 由负责人评审批准，可启动实现任务。
 
 ## Phase 1 — Setup（S1 / M0，共享基础设施）
 
