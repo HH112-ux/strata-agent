@@ -1,6 +1,6 @@
 # 项目宪法（Constitution）：Strata（智层）
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-11-13
+**Version**: 1.2.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-11-29
 **Owner**: Caspian | **Reviewers**: Caspian（单人仓库阶段，评审人待扩充）
 
 ## 1. 适用范围与优先级
@@ -75,12 +75,12 @@
 
 ## 3. 工程约束（Engineering Constraints）
 
-- 语言/运行时：JVM 生态；Java 版本待决策（见 ADR-0002 待定项）。
-- 主线框架：Spring AI 与 LangChain4j 二选一作为主线，待决策（ADR-0002）；不得双主线并行维护。
-- 存储与中间件：待决策（ADR-0003）；决策前不得在实现中锁定具体产品。
+- 语言/运行时：JVM 生态；Java 21 LTS（ADR-0005）。
+- 主线框架：Spring AI 主线，LangChain4j 仅作模型接入层对照适配（ADR-0002）；不得双主线并行维护。
+- 存储与中间件：PostgreSQL + pgvector、Redis 与 Docker Compose（ADR-0004）；Redis 不作权威数据源。
 - 允许的依赖来源：公开 Maven 仓库，版本锁定；不得引入来源不明的二进制或脚本。
 - 测试分层要求：单元测试覆盖核心分支；集成测试覆盖跨层调用；模型调用使用桩模型或可回放记录，自动化测试不得依赖真实付费 Key。
-- 提交与分支规范：遵循 `/Users/caspian/.trae-cn/memory/references/git-convention.md`，Conventional Commits，分支模型 `main + develop`。
+- 提交与分支规范：遵循 `docs/conventions/git-convention.md`，Conventional Commits，采用 `main` + 短生命周期特性分支，不设长期 `develop` 分支。
 - 文档格式：统一中文 Markdown，图示使用 Mermaid 代码块，不产出 HTML 文档。
 - 代码语言：代码注释与日志文案统一英文；公开类、接口、方法必须带英文 Javadoc 与 `@author Caspian`；中文仅用于文档。
 - 禁止事项：明文密钥、写死绝对路径、任意命令执行工具、无测试的核心链路、在 `spec.md` 中写实现细节。
@@ -108,3 +108,4 @@
 | --- | --- | --- | --- | --- |
 | 1.0.0 | 2026-11-13 | 初始版本 | Caspian | Caspian |
 | 1.1.0 | 2026-11-13 | 新增 Article VII：代码注释与语言规范（英文 Javadoc、`@author Caspian`、中文仅用于文档） | Caspian | Caspian |
+| 1.2.0 | 2026-11-29 | 同步 ADR-0002/0004/0005 已定选型，明确 Redis 非权威源与 main + 短生命周期分支模型 | Caspian | 待独立评审 |

@@ -28,7 +28,7 @@ specs/
 归档目录：`specs/_archive/<year>/`；归档不等于删除，链接仍可追溯。
 
 **统一字段**：`spec.md` 头部写 `Feature ID`、`Owner`、`Status`、`Version`、`Created`、`Last Updated`、`Related`。
-**Task 格式**：`- [ ] T<NNN> [P?] [US?] <动作> in <精确路径>（AC: <AC-ID>）`。
+**Task 格式**：`- [ ] T<NNN> [P?] [US?] <动作> in <精确路径>（AC: <AC-ID>）（FR: <FR-ID>）（NFR: <NFR-ID>）（Depends: <T-ID>）`；FR/NFR/Depends 按任务补充，纯文档任务可用 `N/A`。
 **AC 句式**：EARS（`When/While/Where/If ... the <system> shall ...`），一条只描述一个可判定结果。
 **禁止**：`spec.md` 写框架、库、表结构、API 路径、代码片段；`plan.md` 写 spec 未定义的新行为；`tasks.md` 出现“优化”“完善”这类无法验收的动词。
 
