@@ -30,6 +30,7 @@
 - 每个示例只调用平台公开 SPI，不得直连模型客户端或绕过 ToolRegistry/MCP 网关。
 - 每个示例必须有一条本地运行命令、至少一个自动化测试和一段可核查的运行轨迹。
 - 每个示例对应一个任务与一个 PR；同一示例的实现与测试可在同一 PR，但不得与其他示例合并。
+- 每个示例一个 PR 最多可包含 6 个文件（模块 POM、main、test、README、resources）；此粒度例外由 Caspian 批准，复核日期 2026-12-15。
 - 四个业务场景仍独立位于 `scenarios/`，不计入 9 个示例。
 
 ## 备选方案（Alternatives Considered）
