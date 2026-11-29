@@ -34,7 +34,7 @@
 | VI 简约与复杂度留痕 | | |
 | VII 代码注释与语言规范 | | |
 
-**Gate 结论**：Pass / Exception（例外须经批准并写明期限）
+**Gate 结论**：Pass / Pending / Exception（例外须经批准并写明期限）
 
 ## 4. 架构与数据流
 
