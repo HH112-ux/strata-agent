@@ -8,19 +8,19 @@
 agent: strata-agent
 owner: Caspian
 tier: prototype            # 内部验证、样例数据（spec §9 假设）、当前无外部终端用户
-updated_at: 2026-11-13
-status: 初始登记——仓库尚无工具实现，工具清单为空，字段要求已固化
+updated_at: 2026-11-29
+status: 设计更新——工具清单仍为空，配置化调用方与 scope 规则待 M2 实现
 
 # ---------- 身份：平台以谁的身份调用下游 ----------
 identity:
-  mode: 待补                      # 缺：spec 只有"有权限/无权限"的结果定义（AC-4.2），没有认证与授权方案
-  downstream_subject: 待补        # 缺：调模型服务与 MCP server 时的服务身份，未出 ADR
-  token_source: 待补              # 缺：API Key 直接走环境变量，还是换取短期 token 未定
-  token_ttl: 待补
+  mode: configured_principal     # 原型期无账号体系；调用方与 scope 由配置提供，未知调用方拒绝
+  downstream_subject: provider_or_mcp_service
+  token_source: environment_variable
+  token_ttl: not_applicable       # 原型期不签发业务 token
   token_storage: 环境变量注入     # 明文密钥零入库（constitution Art. III）；.env.example 待补（T012/T019）
 
 # ---------- 工具清单 ----------
-# 当前为 0 条：ToolRegistry 尚未实现（S2，T021–T023）。不得在实现中注册未在此登记的工具。
+# 当前为 0 条：ToolRegistry 尚未实现（M1，T021–T023）。不得在实现中注册未在此登记的工具。
 # 每条工具必须填全下列字段后才可合并：
 #   name / purpose / input_schema / output_schema / side_effect / reversible / risk /
 #   scopes / timeout_ms / idempotency_key / requires_approval / worst_case / owner
@@ -33,20 +33,31 @@ forbidden:
   - direct_mcp_bypass            # 绕过 MCP 网关直连外部 MCP server（FR-8 要求经网关）
   - host_filesystem_access       # 工具不得读取宿主机任意路径（依据：constitution Art. III 的白名单与资源上限约束，FR-2/FR-3）
   - unregistered_outbound_write  # 未登记的对外写操作（发消息、写外部系统）
+  - cross_principal_memory_access # 记忆不得跨 principal 读写；同一 principal 可在后续 session 召回持久记忆；伪造作用域一律拒绝
 
 # ---------- 权限矩阵 ----------
 # 环境维度只有 dev：仓库无 staging / prod（plan §2 部署形态仅本地 Docker Compose）。
 # 数据域定义见 docs/agent/data-boundary.md §1。
+# env / data_domains 合法取值（闭合枚举，实现与校验脚本须对齐，不得引入未在此声明的取值）：
+#   allow                                                  允许调用 / 访问该数据域
+#   deny                                                   拒绝调用 / 访问该数据域
+#   allow_registered_read_only                            仅允许已登记的只读访问；写操作须单独登记后另行取值（MCP 网关默认只读）
+#   allow_same_principal_current_session_write_and_later_session_recall
+#                                                          仅当前 principal 的当前 session 可写；同一 principal 跨后续 session 可召回读取；
+#                                                          跨 principal 或伪造作用域一律拒绝（memory.read_write 的 personal 域）
+#   待补：<缺什么>                                          取值未定；必须写明缺什么，不得留空（AGENTS §5）
 permission_matrix:
   - tool: tool_runtime.invoke
     env: {dev: allow}
     data_domains: {public: allow, internal: allow, confidential: deny, personal: deny}
   - tool: mcp_gateway.invoke
-    env: {dev: 待补}              # 缺：网关的鉴权与授权判定规则（FR-8 只给出两种结果）
-    data_domains: {public: 待补, internal: 待补, confidential: deny, personal: 待补}
+    env: {dev: allow_registered_read_only}
+    data_domains: {public: allow, internal: allow, confidential: deny, personal: deny}
+  # personal 写入限定为当前 principal 的当前 session；读取允许同一 principal 跨后续 session 召回持久记忆。
+  # principal_id 必须来自已验证的调用方身份，session_id 必须属于该 principal；跨 principal 或伪造作用域一律拒绝。
   - tool: memory.read_write
     env: {dev: allow}
-    data_domains: {public: 待补, internal: 待补, confidential: deny, personal: 待补}
+    data_domains: {public: 待补：记忆是否触达 public 数据域未定（记忆条目默认属 personal）, internal: 待补：记忆是否触达 internal 数据域未定（记忆条目默认属 personal）, confidential: deny, personal: allow_same_principal_current_session_write_and_later_session_recall}
 
 # ---------- D4 护栏：从 threat-model 的威胁反推 ----------
 guardrails:
@@ -110,16 +121,16 @@ hitl:
   triggers:
     - condition: 工作流定义含人工介入节点
       action: suspend_and_wait
-      approver_role: 待补         # 缺：单人仓库，无审批角色划分
-    - condition: 多 Agent 无法达成唯一结论且裁决规则不适用
+      approver_role: Caspian
+    - condition: 多 Agent 过滤违规结论后无候选，或剩余结论按证据数与置信度排序后并列第一
       action: 标记待人工
-      approver_role: 待补         # 缺：AC-2.3 的裁决规则本身未定义
+      approver_role: Caspian
   approval_view_must_include:
     - 原始任务与输入
     - 拟继续的节点与参数
     - 已完成步骤与副作用清单
   on_timeout: 保持暂停并记录等待时长   # ［本团队］spec §7 明确"不自动跳过"，与标准默认拒绝的取向一致，理由：长任务工作流跳过会丢失语义
-  audit: 待补                     # 缺：暂停/恢复/人工提交的审计记录字段与存储位置
+  audit: PostgreSQL tool_invocation 与 workflow_event 表（M2 实现）
 
 # ---------- MCP 接入 ----------
 # ［本团队］第三方 server 默认只读、不授写权限；接入前必须登记 trust 与 allowed_scopes。
