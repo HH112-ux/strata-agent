@@ -6,10 +6,10 @@
 
 agent: strata-agent
 owner: Caspian
-updated_at: 2026-11-13
+updated_at: 2026-11-29
 
 trace:
-  backend: 待补                   # 缺：plan 只定 Micrometer/Actuator 与结构化日志，是否引入 OTel Collector 未决策
+  backend: micrometer_actuator_and_structured_logs  # M3 提供 trace 查询 API；暂不引入 OTel Collector
   one_trace_per: run              # 一个任务一个 traceId（FR-9、AC-5.1）
   spans:
     - run                         # 一次任务
@@ -42,7 +42,7 @@ trace:
     - memory.content              # 记忆条目原文
 
 sampling:
-  default: 待补                   # 缺：无部署，无法给采样率；测试环境固定 1.0
+  default: 1.0                    # 本地原型全量采集；M3 按数据边界复核
   errors: 1.0                     # 错误流量全保留
   slow_requests: 1.0
   retention_days: 待补            # 缺：无日志存储选型，保留期未定（不得晚于 data-boundary 的承诺）
@@ -82,7 +82,7 @@ budget:
 
 alerts:
   # 告警缺失属于行为缺口（当前无监控后端、无通知通道），不是"取值未知"。
-  # 结案条件：S7 接入观测后端后，至少回填"任务失败率"与"日成本"两条的 condition / channel / severity。
+  # 结案条件：M3 接入观测查询与指标后，至少回填"任务失败率"与"日成本"两条的 condition / channel / severity。
   - condition: 待补
     channel: 待补
     severity: 待补
