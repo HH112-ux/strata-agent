@@ -2,7 +2,7 @@
 
 通用智能体平台：能调模型、能用工具、能单干也能协作、能编排工作流，出了问题还能自己定位。
 
-> 当前状态：仓库骨架与规格基线（2026-11-13），尚无业务代码。技术选型中的未定项标记为"待决策"，见 ADR 与计划文档。
+> 当前状态：规格与规划基线（2026-11-29），尚无业务代码。已落地 L1 文档/密钥扫描 CI；Java/Maven 基线与 9 个示例映射已定，G1/G2 与实现待独立评审。
 
 ## 六层能力栈
 
@@ -17,14 +17,15 @@
 
 ## 技术基座
 
+- 工程基线：Java 21 LTS + Maven 3.9.x Wrapper + Spring Boot 4.0.x + Spring AI 2.1.x（ADR-0005）。
 - 模型接入：统一 provider 接口，默认对接火山方舟的 OpenAI 兼容端点；`base-url`、`model`、`api-key` 全部走环境变量。
-- 存储与中间件：PostgreSQL + pgvector（关系与向量合一）、Redis（会话记忆与分布式锁）。
+- 存储与中间件：PostgreSQL + pgvector（关系、审计、持久记忆与向量合一）、Redis（工作记忆、缓存与锁）。
 - 启动方式：Docker Compose 一键启动应用与依赖，连接串全部环境变量注入。
 
 ## 必做范围
 
 - 六层能力全部具备可运行实现。
-- 9 个示例模块覆盖六层能力面（清单与映射待确认）。
+- 9 个示例模块覆盖六层能力面：Provider 切换、Function Calling、MCP 网关、单 Agent、多 Agent 共识、可恢复工作流、持久记忆、高级 RAG、可观测与评测（ADR-0006）。
 - 四个业务场景：智能问答、合同预审、内容创作、数据分析。
 - 六项创新能力：MCP 工具网关（权限/审计/限流/沙箱）、可恢复 Graph 工作流、多 Agent 冲突裁决与共识、Agent 运行时可观测性、任务级评测与回归基线、持久记忆与高级 RAG。
 
@@ -39,6 +40,8 @@
 - [ADR-0002](docs/adr/0002-main-framework-spring-ai.md)：主线框架选择 Spring AI。
 - [ADR-0003](docs/adr/0003-model-provider-abstraction.md)：模型接入统一为 provider 接口。
 - [ADR-0004](docs/adr/0004-storage-and-middleware.md)：存储与中间件选型。
+- [ADR-0005](docs/adr/0005-java-version-and-build-tool.md)：Java 21 LTS 与 Maven Wrapper 工程基线。
+- [ADR-0006](docs/adr/0006-nine-example-modules-and-capability-mapping.md)：9 个示例模块与六层映射。
 
 ## 规划的仓库结构
 
@@ -51,7 +54,7 @@ docs/          ADR、quickstart、错误码
 scripts/       演示与验证脚本
 ```
 
-结构已按 ADR-0002/0004 调整，Java 版本与构建工具确认后再微调。
+结构已按 ADR-0002/0004/0005/0006 调整；M0 落地父 POM 与模块骨架时再做路径一致性核对。
 
 ## 开发约定
 
