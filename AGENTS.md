@@ -76,7 +76,7 @@ git remote -v
 - 新增或修改公开 API 时，必须有英文 Javadoc 且标注 `@author Caspian`；代码注释与日志仅用英文。
 - 文档改动至少核对：相对链接可解析、Mermaid 语法正确、无遗留 `<...>` 占位符、无 HTML 产物。`docs/agent/` 下的 `待补：<缺什么>` 是允许的显式缺口写法，但每处必须写明缺的是什么，空标题与空小节不允许。
 - 报告中必须区分「已运行并通过」「已运行但失败」「未运行」，禁止用推测替代验证。
-- 仓库已有 CI（`.github/workflows/ci.yml`，2026-11-13 接入），但尚无构建工具与测试（ADR-0005 未出）。构建与行为验证在此之前仍以人工核对加第 7 节代码审查为准；报告中必须注明哪些检查未运行。
+- 仓库已有 CI（`.github/workflows/ci.yml`，2026-11-13 接入），但尚无构建工具与测试实现（ADR-0005 已定，M0 待落地）。构建与行为验证在此之前仍以人工核对加第 7 节代码审查为准；报告中必须注明哪些检查未运行。
 
 ## 6. SDD 门禁
 
@@ -96,7 +96,7 @@ git remote -v
 - `secret-scan`：gitleaks 以 `--log-opts="--all"` 扫全部提交历史，命中任一规则即非零退出，PR 显示失败。
 - `docs-check`：YAML 可解析且顶层为映射（`.github/workflows/*.yml` 还要求触发键 `on` 与 `jobs` 存在，且 `on` 的原文拼写必须是 `on`——YAML 1.1 会把 `On:` 也解析成布尔真）、Markdown 相对链接可解析、`specs/_templates/` 的必填小节必须是二级标题，任一不满足即退出 1。
 
-**尚未达成 L2**：无可运行 eval、无可用降级开关、无线上观测。构建与测试检查等 ADR-0005 选定构建工具后再加，不以占位任务充数。
+**尚未达成 L2**：无可运行 eval、无可用降级开关、无线上观测。构建与测试检查待 M0 按 ADR-0005 落地，不以占位任务充数。
 
 **边界说明**：`main` 已开启分支保护的 required status checks，contexts 为 `Secret scan (full history)` 与 `Docs integrity`，`strict: false`——检查未通过时合并被阻止，但不要求 PR 先同步到最新 `main`，绿灯可能来自基于旧 `main` 的运行。`enforce_admins` 仍为关闭，管理员可绕过这些检查；本地 `.githooks/pre-commit` 可被 `git commit --no-verify` 跳过，CI 的全历史扫描始终是兜底。
 
