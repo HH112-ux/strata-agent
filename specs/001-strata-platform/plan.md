@@ -116,7 +116,7 @@ flowchart LR
 
 | 接口 | 提供方 | 消费方 | 契约文件 | 版本 | 破坏性变更 |
 | --- | --- | --- | --- | --- | --- |
-| `POST /api/v1/tasks`、`GET /api/v1/tasks/{taskId}`、`GET /api/v1/tasks/{taskId}/trace` | agent-core | examples、scenarios | `contracts/openapi.yaml`（T025 生成，T029 实现） | v1 | 新版本路径 + 迁移说明 |
+| `POST /api/v1/tasks`、`GET /api/v1/tasks/{taskId}`、`GET /api/v1/tasks/{taskId}/trace` | agent-core | examples、scenarios | `contracts/openapi.yaml`（T025 生成/校验，T029 实现，T125 闭环验证） | v1 | 新版本路径 + 迁移说明 |
 | ChatModel SPI | framework-adapter | agent-core | `platform/framework-adapter/src/main/java`（T020） | — | 编译期检查 |
 | ToolRegistry SPI | tool-runtime | agent-core、mcp-gateway | `platform/tool-runtime/src/main/java`（T021） | — | 编译期检查 |
 | 工作流定义与恢复 API | workflow-graph | scenarios | `contracts/workflow-schema.json`（T053 生成） | v1 | 新版本 schema |
@@ -126,7 +126,7 @@ flowchart LR
 
 - 错误码：按域前缀划分——`E-MODEL-*`（模型）、`E-TOOL-*`（工具）、`E-WORKFLOW-*`（工作流）、`E-PERM-*`（权限）、`E-EVAL-*`（评测）；明细表在 T100 补齐。
 - 兼容策略：优先新增字段与可选参数；删除或改语义必须保留弃用期并在 PR 说明消费方迁移。
-- 契约测试：Provider、ToolRegistry、MCP 与 Workflow 在对应模块先写契约测试；HTTP API 在 T025 验证契约并生成请求、响应、错误码与 traceId 定义，在 T029 验证实现与契约一致。
+- 契约测试：Provider、ToolRegistry、MCP 与 Workflow 在对应模块先写契约测试；HTTP API 在 T025 生成并校验请求、响应、错误码与 traceId 定义，在 T029 验证实现与契约一致，并在 T125 验证模型 + 工具闭环。
 
 ## 6. 数据模型（Data Model）
 
@@ -146,6 +146,8 @@ flowchart LR
 | LangChain4j 对照适配器 | 展示多框架抽象，验证 provider 接口的可替换性 | 双主线：工具、编排、记忆需双份实现，测试矩阵翻倍 | Caspian | 2026-12-15 |
 | 关系数据与向量检索合库（pgvector） | 单人维护，减少备份、一致性与排障成本 | 独立向量库：多一套运维与数据同步 | Caspian | 2026-12-15 |
 | Flyway Community 管理增量迁移 | 需要可复现、可审计的 expand-only 迁移与 CI 校验 | 手工 SQL：环境间 schema 易漂移，回滚证据不可追溯 | Caspian | 2026-12-15 |
+| T010 基础脚手架（父 POM + Maven Wrapper + 模块 POM） | 所有模块共用依赖、插件与覆盖率规则，一次建立可避免逐模块配置漂移 | 每个模块独立建 POM：版本与检查规则很快分叉，且无法作为统一基线验收 | Caspian | 2026-12-15 |
+| 示例/场景任务文件数例外 | 一个示例/场景需同时交付模块 POM、入口、测试、说明与资源，强行拆分会失去独立可运行证据 | 强制 ≤2 文件：模块无法独立构建或缺少运行说明，违背“一示例一交付” | Caspian | 2026-12-15 |
 
 ### 原型期例外与显式缺口
 
@@ -162,8 +164,8 @@ flowchart LR
 
 | 里程碑 | Phase | 交付范围 | 估算 | 退出条件 |
 | --- | --- | --- | ---: | --- |
-| M0 工程基线 | S0–S1 | 规格/ADR、Maven 多模块、配置校验、Compose、CI、测试脚手架 | 7–9 人日 | `./mvnw -B verify` 通过；Compose 健康；缺配置即失败 |
-| M1 受控 Agent MVP | S2–S3 | Provider、工具执行器、单 Agent、最小 trace/错误/预算；E01/E02/E04 | 9–11 人日 | 模型→工具→回填→结论闭环；越权/超时/循环可判定 |
+| M0 工程基线 | S0–S1 | 规格/ADR、Maven 多模块、配置校验、基础设施 Compose、CI、测试脚手架 | 7–9 人日 | 构建与 `./mvnw -B verify` 通过；PostgreSQL/Redis/Flyway 基础设施 Compose 健康；配置校验覆盖必填项缺失即失败；G1/G2 已由独立评审确认 |
+| M1 受控 Agent MVP | S2–S3 | Provider、工具执行器、单 Agent、最小 trace/错误、最小预算熔断（T135）；应用 Compose 健康（T123）与一键冒烟（T124）；E01/E02/E04 | 9–11 人日 | T123 应用 Compose 健康；模型→工具→回填→结论闭环与 T124 一键冒烟通过；T135 最小任务预算熔断、越权/超时/循环可判定 |
 | M2 协作与持久执行 | S4–S6 | 多 Agent、Graph、MCP 网关；E03/E05/E06 | 16–20 人日 | 唯一裁决；恢复不重复副作用；MCP 四项约束通过 |
 | M3 质量与知识能力 | S7–S8 | 完整观测、评测基线、持久记忆、高级 RAG；E07/E08/E09 | 9–11 人日 | trace 可查；黄金/对抗集可跑；引用与无命中行为通过 |
 | M4 场景与收敛 | S9–S10 | 四场景、quickstart、回滚演练、发布登记、文档一致性 | 9–12 人日 | 四场景可重复演示；D1–D11 缺口为零或正式豁免 |
@@ -171,7 +173,8 @@ flowchart LR
 
 ### 8.2 依赖与执行顺序
 
-- 硬依赖：T017 → T010；T007 → T035/T110–T118；T020/T021/T022/T024 → T032；T032 → T042/T053/T077/T082；T042/T053/T062/T073/T082 → T090–T093。
+- 硬依赖：T017 → T010 → T011；T020 → T026；T030/T021/T022 → T032；T032 → T135；T044/T063/T075 → T136；T032 + T034 → T029；T029 + T034 → T125；T018 + T028 → T123；T018 → T119；T013 → T102/T120；T074 → T121；T024 → T139 → T132；T022 → T137 → T130；T022/T024 → T138 → T131；T042 → T140 → T133；T062 → T141 → T134。其余依赖：T007 → T035/T110–T118；T032 → T042/T053/T077/T082；T042/T053/T062/T073/T082 → T090–T093。
+- M0/M1 执行语义：T018 仅交付 PostgreSQL、Redis、Flyway 与基础设施健康检查，不包含应用服务或冒烟脚本；T028 的 bootstrap/Dockerfile 依赖 T010/T019；T123 在 T018/T028 之上增加应用 Compose 服务与健康检查；模型 + 工具冒烟移至 M1 的 T124，依赖 T029/T034/T125。
 - 可交错但不缩短总工期：T042/T053 可交错，T062 可在 T021/T022 后交错，T073/T082 可在 T032 后交错；单人开发按里程碑顺序推进。
 - 同一文件的任务不得标 `[P]`；`[P]` 仅表示无共享文件与硬依赖冲突。
 - 每个任务先写失败测试，再写最小实现，最后运行对应测试与静态检查；不得先提交实现后补测试。
@@ -179,41 +182,23 @@ flowchart LR
 ### 8.3 验证与证据
 
 - 自动化：单元测试覆盖核心分支；契约测试覆盖 SPI/API/schema；Testcontainers 覆盖 PostgreSQL/Redis；端到端脚本覆盖四场景。
-- 人工：`docs/quickstart.md` 按里程碑给出编号步骤；M0 在干净环境验证一键启动，M2 验证暂停/恢复，M4 验证回滚与降级。
+- 人工：`docs/quickstart.md` 按里程碑给出编号步骤；M0 在干净环境验证构建、测试与基础设施 Compose 健康，M1 验证应用健康与模型 + 工具一键冒烟，M2 验证暂停/恢复，M4 验证回滚与降级。
 - 观测：M1 记录 traceId、任务状态、模型/工具耗时与错误码；M3 补齐 token、成本、心跳、工具错误率和评测通过率。
 - 评测：M1 使用最小冒烟集证明任务闭环；M3 建立 ≥30 条黄金集、≥10 条对抗集与首个基线，未达门槛前不声明评测通过。
-- 开关：真实模型与桩模型通过配置切换，默认桩模型；工具白名单默认拒绝；MCP 与 Agent 开关在 M2/M4 演练中验证。
+- 开关：真实模型与桩模型通过配置切换，默认桩模型；工具白名单默认拒绝；功能级 T136 与工具/Agent 级 T097 在 M4 演练中验证。
 
 ### 8.4 文档变更与 PR 拆分
 
 本轮规划基线刷新必须按以下三个 PR 顺序交付，而不是三个提交合在一个 PR 中。每个 PR 都建立在前一个 PR 已合并的基础上，分别通过文档完整性检查与独立评审后再进入下一个；G1/G2 始终保持 Pending，直到独立评审确认。
 
-1. **PR 1 — 行为契约与架构决策基线**（基于当前 `main`）
-   - `specs/001-strata-platform/spec.md`
-   - `docs/adr/0001-six-layer-stack-and-docs-first.md`
-   - `docs/adr/0002-main-framework-spring-ai.md`
-   - `docs/adr/0004-storage-and-middleware.md`
-   - `docs/adr/0005-java-version-and-build-tool.md`
-   - `docs/adr/0006-nine-example-modules-and-capability-mapping.md`
-2. **PR 2 — 实施计划**（基于 PR 1 合并后的提交）
-   - `specs/001-strata-platform/plan.md`
-3. **PR 3 — 任务追踪与工作规范同步**（基于 PR 2 合并后的提交）
-   - `specs/001-strata-platform/tasks.md`
-   - `specs/README.md`
-   - `specs/_templates/plan.md`
-   - `specs/_templates/tasks.md`
-   - `.specify/memory/constitution.md`
-   - `AGENTS.md`
-   - `README.md`
-   - `docs/agent/capability-contract.yaml`
-   - `docs/agent/data-boundary.md`
-   - `docs/agent/degradation-and-rollback.md`
-   - `docs/agent/eval-plan.md`
-   - `docs/agent/observability.yaml`
-   - `docs/agent/runbook.md`
-   - `docs/agent/threat-model.md`
+1. **PR 1 — 行为契约与架构决策基线**（基于当前 `main`）：`specs/001-strata-platform/spec.md`、`docs/adr/0001-six-layer-stack-and-docs-first.md`、`docs/adr/0002-main-framework-spring-ai.md`、`docs/adr/0004-storage-and-middleware.md`、`docs/adr/0005-java-version-and-build-tool.md`、`docs/adr/0006-nine-example-modules-and-capability-mapping.md`。
+   - 理由：先锁定可评审的行为契约与架构决策，作为后续计划、任务和运行期制品的共同基准。
+2. **PR 2 — 实施计划与运行期制品**（基于 PR 1 合并后的提交）：`specs/001-strata-platform/plan.md`，以及 `docs/agent/` 的全部变更制品：`capability-contract.yaml`、`data-boundary.md`、`degradation-and-rollback.md`、`eval-plan.md`、`observability.yaml`、`runbook.md`、`threat-model.md`。
+   - 理由：计划与能力权限、威胁、数据、观测、评测和降级制品必须同批评审，避免里程碑与运行期约束互相引用却版本错位。
+3. **PR 3 — 任务追踪与工作规范同步**（基于 PR 2 合并后的提交）：`specs/001-strata-platform/tasks.md`、`specs/README.md`、`specs/_templates/plan.md`、`specs/_templates/tasks.md`、`.specify/memory/constitution.md`、`AGENTS.md`、`README.md`。
+   - 理由：行为和实施方案定稿后再同步任务依赖、测试门禁与仓库工作规范，保持追溯链单向且可独立审查。
 
-三个 PR 均以不超过 400 行为目标；任一 PR 超过 400 行时，必须先按 NFR-8 报告实际行数、增长位置与拆分方案并取得例外批准。未经 400 行例外批准，不得合并为一个 PR，也不得把后一个 PR 的内容提前塞入前一个 PR。在用户明确要求前不提交、不推送。
+三个 PR 顺序合并，分别通过文档完整性检查与独立评审；每个 PR 的实际变更行数（新增 + 删除）MUST ≤ 400，超过时先按 NFR-8 报告增长位置并取得拆分或例外批准。G1/G2 始终保持 Pending，直到独立评审确认；后一个 PR 不得提前塞入前一个 PR，未经用户明确要求不提交、不推送。
 
 ## 9. 风险（Risks）
 
@@ -263,8 +248,8 @@ flowchart LR
 | 可配置 | 模型 provider（`base-url`、`model`、`api-key`）与 PostgreSQL、Redis 连接串全部环境变量化；代码与配置无硬编码连接串、密钥、绝对路径；必填项缺失时启动失败并给出字段名 | 启动校验测试覆盖缺失与非法配置；CI 扫描 `jdbc:`、`redis://`、绝对路径与密钥模式；`.env.example` 与代码读取项逐项对照 | CI 日志、`.env.example`、`docs/quickstart.md` |
 | 可测试 | 单元测试（桩 provider）覆盖核心分支；集成测试使用 Compose 的真实 PostgreSQL/Redis；端到端测试覆盖四个场景；核心模块行覆盖率 ≥ 70%，其余 ≥ 60%，低于门槛 CI 失败 | CI 输出覆盖率报告并执行门槛校验；无真实 Key 时全量测试通过 | CI 覆盖率报告 |
 | 可观测 | traceId 贯穿模型、工具与工作流节点；任务级指标含任务数、耗时、token、成本、工具调用次数、心跳缺失次数；日志为结构化格式且含 traceId | 一次运行后按 traceId 查到完整日志链路与对应指标；指标端点可查询 | `docs/quickstart.md`、可观测模块测试 |
-| 一键启动 | `docker compose up -d --wait` 启动应用、PostgreSQL(pgvector)、Redis 且全部健康；随后一条命令跑通模型 + 工具链路 | 干净环境按 `docs/quickstart.md` 执行一次；健康检查 UP；冒烟脚本退出码 0 | `docker-compose.yml`、`scripts/demo.sh` |
+| 一键启动 | `docker compose up -d --wait` 启动应用、PostgreSQL(pgvector)、Redis 且全部健康；随后一条命令跑通模型 + 工具链路 | 干净环境按 `docs/quickstart.md` 执行一次；健康检查 UP；冒烟脚本退出码 0 | `docker-compose.yml`、`scripts/smoke.sh`（T123/T124） |
 | 规格门禁 | spec 无未决阻塞项；FR/AC/NFR 均映射到任务；无孤立任务；宪法例外均有 Owner 与结案条件 | 独立评审会话确认 G1/G2；Agent 只提供核对报告 | PR 评论 / 评审记录 |
 | 示例覆盖 | E01～E09 全部可独立运行，合并覆盖六层能力与六项创新 | 每个示例附运行命令、测试结果与 trace；覆盖矩阵无空格 | `examples/README.md`、各示例测试 |
 | 评测基线 | 黄金集 ≥30、对抗集 ≥10；安全维度通过率 1.00；基线报告含退化项 | M3 运行全量评测并保存报告；阈值改动独立 PR | `evals/`、`contracts/eval-report.schema.json` |
-| 回滚与降级 | 模型切桩、工具关闭、Agent 停用、代码 revert、数据补偿均有可执行步骤 | M2/M4 至少各一次演练并记录决策到生效耗时 | `docs/agent/degradation-and-rollback.md`、`runbook.md` |
+| 回滚与降级 | 模型切桩、功能停用、工具关闭、Agent 停用、代码 revert、数据补偿均有可执行步骤 | M2 验证模型切桩与代码回滚；M4 验证功能/工具/Agent 开关与代码回滚，并记录决策到生效耗时 | `docs/agent/degradation-and-rollback.md`、`runbook.md` |
