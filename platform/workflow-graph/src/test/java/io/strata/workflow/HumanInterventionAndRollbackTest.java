@@ -21,7 +21,7 @@ class HumanInterventionAndRollbackTest {
             instance(definition, "draft", 0, Map.of(), List.of()), definition.node("draft"));
 
     assertThat(result.status()).isEqualTo(WorkflowInstance.Status.RUNNING);
-    assertThat(result.nextNodeId()).isEqualTo("publish");
+    assertThat(result.nextNodeId()).isEqualTo("inspect");
     assertThat(result.state()).containsEntry("draft", Map.of("ok", true, "quality_status", "pass"));
     assertThat(result.executedNodeIds()).containsExactly("draft");
     assertThat(result.events())
