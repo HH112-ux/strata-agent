@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * Registers MCP tools and invokes them through identity, trust, rate, audit, and sandbox policies.
@@ -103,6 +105,137 @@ public final class McpToolClient implements AutoCloseable {
                 current == null
                     ? new ToolConcurrency(definition.maxConcurrency())
                     : current.concurrency().withMaximum(definition.maxConcurrency())));
+  }
+
+  /**
+   * Invokes a registered MCP tool after all gateway policy checks.
+   *
+   * @param invocation invocation request
+   * @return gateway outcome
+   */
+  public McpInvocationResult invoke(McpInvocation invocation) {
+    long started = System.nanoTime();
+    var caller = invocation.caller();
+    if (!caller.isIssuedBy(authenticator)) {
+      return finish(
+          invocation,
+          started,
+          "denied",
+          McpInvocationResult.failure(
+              McpErrorCode.PERMISSION_DENIED.getCode(),
+              "denied",
+              0,
+              "caller is not authorized",
+              invocation.traceId()),
+          null);
+    }
+
+    var rateDecision = rateLimiter.tryAcquire(caller.callerId());
+    if (!rateDecision.allowed()) {
+      return finish(
+          invocation,
+          started,
+          "rate_limited",
+          McpInvocationResult.failure(
+              McpErrorCode.RATE_LIMITED.getCode(),
+              "rate_limited",
+              rateDecision.retryAfterSeconds(),
+              "rate limit exceeded; retry later",
+              invocation.traceId()),
+          null);
+    }
+
+    var tool = tools.get(new ToolKey(invocation.serverName(), invocation.toolName()));
+    if (tool == null || !caller.scopes().containsAll(tool.definition().scopes())) {
+      return finish(
+          invocation,
+          started,
+          "denied",
+          McpInvocationResult.failure(
+              McpErrorCode.PERMISSION_DENIED.getCode(),
+              "denied",
+              0,
+              "caller is not authorized for tool",
+              invocation.traceId()),
+          null);
+    }
+
+    var transport = transports.get(invocation.serverName());
+    if (transport == null) {
+      return finish(
+          invocation,
+          started,
+          "error",
+          McpInvocationResult.failure(
+              McpErrorCode.CALL_FAILED.getCode(),
+              "error",
+              0,
+              "transport is not registered",
+              invocation.traceId()),
+          null);
+    }
+    var concurrency = tool.concurrency();
+    if (!concurrency.tryAcquire()) {
+      return finish(
+          invocation,
+          started,
+          "sandbox_denied",
+          McpInvocationResult.failure(
+              McpErrorCode.SANDBOX_VIOLATION.getCode(),
+              "sandbox_denied",
+              0,
+              "concurrency limit exceeded",
+              invocation.traceId()),
+          "concurrency limit exceeded");
+    }
+    concurrency.release();
+    return finish(
+        invocation,
+        started,
+        "error",
+        McpInvocationResult.failure(
+            McpErrorCode.CALL_FAILED.getCode(),
+            "error",
+            0,
+            "transport execution is not available",
+            invocation.traceId()),
+        null);
+  }
+
+  private McpInvocationResult finish(
+      McpInvocation invocation,
+      long started,
+      String status,
+      McpInvocationResult result,
+      String sandboxReason) {
+    long durationMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+    audit.record(
+        new McpAuditRecord(
+            invocation.traceId(),
+            invocation.caller().isIssuedBy(authenticator)
+                ? invocation.caller().callerId()
+                : "unverified",
+            invocation.serverName(),
+            invocation.toolName(),
+            argumentSummary(invocation.arguments()),
+            status,
+            durationMillis,
+            result.errorCode(),
+            sandboxReason));
+    return result;
+  }
+
+  private static String argumentSummary(Map<String, Object> arguments) {
+    return arguments.entrySet().stream()
+        .sorted(Map.Entry.comparingByKey())
+        .map(
+            entry ->
+                entry.getKey()
+                    + "="
+                    + (entry.getValue() == null
+                        ? "null"
+                        : entry.getValue().getClass().getSimpleName()))
+        .collect(Collectors.joining(", ", "{", "}"));
   }
 
   @Override
