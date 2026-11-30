@@ -24,6 +24,7 @@
     <module>platform/memory-rag</module>
     <module>platform/eval-harness</module>
     <module>platform/strata-app</module>
+    <module>examples</module>
   </modules>
   <properties>
     <java.version>21</java.version>
