@@ -53,7 +53,8 @@ class CheckpointRecoveryTest {
         new WorkflowDefinition(
             "recovery",
             "task",
-            List.of(new WorkflowDefinition.Node("task", WorkflowDefinition.NodeType.TASK, null, null)),
+            List.of(
+                new WorkflowDefinition.Node("task", WorkflowDefinition.NodeType.TASK, null, null)),
             List.of());
     var first =
         new WorkflowInstance(
