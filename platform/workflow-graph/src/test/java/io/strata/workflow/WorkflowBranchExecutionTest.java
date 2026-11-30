@@ -36,7 +36,8 @@ class WorkflowBranchExecutionTest {
         .isInstanceOf(UnsupportedOperationException.class);
     assertThatThrownBy(() -> instance.executedNodeIds().add("other"))
         .isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> instance.events().clear()).isInstanceOf(UnsupportedOperationException.class);
+    assertThatThrownBy(() -> instance.events().clear())
+        .isInstanceOf(UnsupportedOperationException.class);
     assertThatThrownBy(() -> instance.corrections().clear())
         .isInstanceOf(UnsupportedOperationException.class);
     assertThatThrownBy(() -> event.details().put("other", true))
@@ -78,8 +79,7 @@ class WorkflowBranchExecutionTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new WorkflowInstance.Event(0, "event", null, Map.of()))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () -> new WorkflowInstance.Correction("inspect", "draft", " ", Map.of()))
+    assertThatThrownBy(() -> new WorkflowInstance.Correction("inspect", "draft", " ", Map.of()))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -92,7 +92,8 @@ class WorkflowBranchExecutionTest {
 
     assertThat(first.sequence()).isEqualTo(1);
     assertThat(events).extracting(WorkflowInstance.Event::sequence).containsExactly(1L, 2L);
-    assertThat(events).extracting(WorkflowInstance.Event::type)
+    assertThat(events)
+        .extracting(WorkflowInstance.Event::type)
         .containsExactly("workflow_started", "node_executed");
     assertThat(executed).containsExactly("draft", "inspect");
   }
@@ -125,9 +126,7 @@ class WorkflowBranchExecutionTest {
             new WorkflowDefinition.Node("publish", WorkflowDefinition.NodeType.TASK, null, null)),
         List.of(
             new WorkflowDefinition.Edge(
-                "draft",
-                "review",
-                new WorkflowDefinition.Condition("$.draft.approved", true)),
+                "draft", "review", new WorkflowDefinition.Condition("$.draft.approved", true)),
             new WorkflowDefinition.Edge("draft", "publish", null)));
   }
 }
