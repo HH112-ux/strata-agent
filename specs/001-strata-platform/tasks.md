@@ -140,16 +140,16 @@
 
 ### 测试
 
-- [ ] T050 [P] [US3] 编写定义解析与条件分支测试 in `platform/workflow-graph/src/test/java`（AC: AC-3.1）（FR: FR-6）（Depends: T032）
-- [ ] T051 [US3] 编写检查点恢复幂等测试 in `platform/workflow-graph/src/test/java`（AC: AC-3.3）（FR: FR-7）（Depends: T032）
-- [ ] T052 [US3] 编写人工介入与修正回退测试（含 quality_status/failure_reason 与 fail 回退断言）in `platform/workflow-graph/src/test/java`（AC: AC-3.2, AC-3.4）（FR: FR-6）（Depends: T032）
+- [x] T050 [P] [US3] 编写定义解析与条件分支测试 in `platform/workflow-graph/src/test/java`（AC: AC-3.1）（FR: FR-6）（Depends: T032）
+- [x] T051 [US3] 编写检查点恢复幂等测试 in `platform/workflow-graph/src/test/java`（AC: AC-3.3）（FR: FR-7）（Depends: T032）
+- [x] T052 [US3] 编写人工介入与修正回退测试（含 quality_status/failure_reason 与 fail 回退断言）in `platform/workflow-graph/src/test/java`（AC: AC-3.2, AC-3.4）（FR: FR-6）（Depends: T032）
 
 ### 实现
 
-- [ ] T053 [US3] 实现工作流定义解析、节点执行与 schema in `platform/workflow-graph/src/main/java`、`contracts/workflow-schema.json`（AC: AC-3.1）（FR: FR-6）（Depends: T050）
-- [ ] T054 [US3] 实现检查点存储与恢复 in `platform/workflow-graph/src/main/java`（AC: AC-3.3）（FR: FR-7）（Depends: T051）
-- [ ] T055 [US3] 实现人工介入暂停/继续 in `platform/workflow-graph/src/main/java`（AC: AC-3.2）（FR: FR-6）（Depends: T052）
-- [ ] T056 [US3] 实现质量门禁与修正回退（quality_status=pass|fail，fail 必须给出 failure_reason 并触发回退）in `platform/workflow-graph/src/main/java`（AC: AC-3.4）（FR: FR-6）（Depends: T053, T054）
+- [x] T053 [US3] 实现工作流定义解析、节点执行与 schema in `platform/workflow-graph/src/main/java`、`contracts/workflow-schema.json`（AC: AC-3.1）（FR: FR-6）（Depends: T050）
+- [x] T054 [US3] 实现检查点存储与恢复 in `platform/workflow-graph/src/main/java`（AC: AC-3.3）（FR: FR-7）（Depends: T051）
+- [x] T055 [US3] 实现人工介入暂停/继续 in `platform/workflow-graph/src/main/java`（AC: AC-3.2）（FR: FR-6）（Depends: T052）
+- [x] T056 [US3] 实现质量门禁与修正回退（quality_status=pass|fail，fail 必须给出 failure_reason 并触发回退）in `platform/workflow-graph/src/main/java`（AC: AC-3.4）（FR: FR-6）（Depends: T053, T054）
 
 **Checkpoint**：暂停状态可查询，恢复后副作用次数不变；工作流 schema 通过契约测试。
 
@@ -260,7 +260,7 @@
 - [ ] T112 实现并验证 E03 MCP 网关示例 in `examples/mcp-gateway`（AC: AC-4.1, AC-4.2, AC-4.3, AC-4.4, AC-4.5）（FR: FR-8）（Depends: T062, T063, T064, T065, T066, T067, T035, T134, T141）
 - [x] T113 实现并验证 E04 单 Agent 任务闭环示例 in `examples/single-agent-loop`（AC: AC-2.1）（FR: FR-4）（Depends: T032, T034, T035）
 - [ ] T114 实现并验证 E05 多 Agent 共识示例 in `examples/multi-agent-consensus`（AC: AC-2.2, AC-2.3, AC-2.4）（FR: FR-5）（Depends: T042, T043, T044, T035, T133, T140）
-- [ ] T115 实现并验证 E06 可恢复工作流示例 in `examples/recoverable-workflow`（AC: AC-3.1, AC-3.2, AC-3.3, AC-3.4）（FR: FR-6, FR-7）（Depends: T053, T054, T055, T056, T035）
+- [x] T115 实现并验证 E06 可恢复工作流示例 in `examples/recoverable-workflow`（AC: AC-3.1, AC-3.2, AC-3.3, AC-3.4）（FR: FR-6, FR-7）（Depends: T053, T054, T055, T056, T035）
 - [ ] T116 实现并验证 E07 持久记忆示例 in `examples/persistent-memory`（AC: AC-6.1, AC-6.4, AC-6.5）（FR: FR-12, FR-19）（Depends: T082, T087, T035）
 - [ ] T117 实现并验证 E08 高级 RAG 示例 in `examples/advanced-rag`（AC: AC-6.2, AC-6.3）（FR: FR-12）（Depends: T083, T084, T085, T035）
 - [ ] T118 实现并验证 E09 可观测与评测示例 in `examples/observable-eval`（AC: AC-5.1, AC-5.2, AC-5.3, AC-5.4）（FR: FR-9, FR-10, FR-11）（Depends: T073, T074, T075, T077, T035）
