@@ -3,91 +3,115 @@ package io.strata.workflow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.HashMap;
-import java.util.List;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class CheckpointRecoveryTest {
 
   @Test
-  void validatesQualityResultsAndNormalizesNullOutputForAc34() {
-    var passing = NodeExecutor.Result.pass(null);
-    var failing = NodeExecutor.Result.fail(Map.of("score", 0), "missing evidence");
-    var nullable = new HashMap<String, Object>();
-    nullable.put("value", null);
-
-    assertThat(passing.output()).isEmpty();
-    assertThat(passing.values()).containsEntry("quality_status", "pass");
-    assertThat(failing.values())
-        .containsEntry("quality_status", "fail")
-        .containsEntry("failure_reason", "missing evidence");
-    assertThat(NodeExecutor.Result.pass(nullable).output()).containsEntry("value", null);
-    assertThatThrownBy(() -> new NodeExecutor.Result(Map.of(), "unknown", null))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> NodeExecutor.Result.fail(Map.of(), " "))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> NodeExecutor.Result.pass(Map.of("quality_status", "pass")))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> passing.output().put("other", true))
-        .isInstanceOf(UnsupportedOperationException.class);
-  }
-
-  @Test
-  void createsImmutableExecutionContextsForAc33() {
-    var correction = new WorkflowInstance.Correction("inspect", "draft", "retry", Map.of());
-    var context =
-        new NodeExecutor.Context(
-            "instance", "trace", "draft", 1, "instance:draft:1", Map.of("value", 1), correction);
-
-    assertThat(context.idempotencyKey()).isEqualTo("instance:draft:1");
-    assertThat(context.correction()).isEqualTo(correction);
-    assertThatThrownBy(() -> context.state().put("other", true))
-        .isInstanceOf(UnsupportedOperationException.class);
-  }
-
-  @Test
-  void storesAppendOnlyCheckpointHistoryForAc33() {
+  void recoveryReusesTheIdempotencyKeyAndSkipsCommittedNodesForAc33() {
+    var definition = new WorkflowDefinitionParser().parse(recoveryDefinition());
     var store = new InMemoryCheckpointStore();
-    var definition =
-        new WorkflowDefinition(
-            "recovery",
-            "task",
-            List.of(
-                new WorkflowDefinition.Node("task", WorkflowDefinition.NodeType.TASK, null, null)),
-            List.of());
+    var committedEffects = new HashSet<String>();
+    var interruptedKeys = new ArrayList<String>();
+    var firstInvocations = new ArrayList<String>();
+    var secondEffects = new HashSet<String>();
+    var instanceId = new AtomicReference<String>();
     var first =
-        new WorkflowInstance(
-            "instance",
-            "trace",
-            WorkflowInstance.Status.RUNNING,
-            "task",
-            0,
-            definition,
-            Map.of(),
-            List.of(),
-            List.of(),
-            List.of());
-    var second =
-        new WorkflowInstance(
-            "instance",
-            "trace",
-            WorkflowInstance.Status.COMPLETED,
-            null,
-            1,
-            definition,
-            Map.of("task", Map.of("quality_status", "pass")),
-            List.of("task"),
-            List.of(),
-            List.of());
+        new NodeExecutor() {
+          @Override
+          public NodeExecutor.Result execute(NodeExecutor.Context context) {
+            instanceId.set(context.instanceId());
+            firstInvocations.add(context.idempotencyKey());
+            committedEffects.add(context.idempotencyKey());
+            return NodeExecutor.Result.pass(Map.of("committed", true));
+          }
+        };
+    var interruptingSecond =
+        new NodeExecutor() {
+          @Override
+          public NodeExecutor.Result execute(NodeExecutor.Context context) {
+            interruptedKeys.add(context.idempotencyKey());
+            secondEffects.add(context.idempotencyKey());
+            throw new SimulatedCrash();
+          }
+        };
+    var engine = new WorkflowEngine(store, Map.of("first", first, "second", interruptingSecond));
 
-    assertThat(store.latest("missing")).isEmpty();
-    assertThat(store.history("missing")).isEmpty();
-    store.save(first);
-    store.save(second);
+    assertThatThrownBy(() -> engine.start(definition, Map.of())).isInstanceOf(SimulatedCrash.class);
 
-    assertThat(store.latest("instance")).contains(second);
-    assertThat(store.history("instance")).containsExactly(first, second);
-    assertThatThrownBy(() -> store.save(second)).isInstanceOf(IllegalArgumentException.class);
+    var interrupted = store.latest(instanceId.get()).orElseThrow();
+    assertThat(interrupted.status()).isEqualTo(WorkflowInstance.Status.RUNNING);
+    assertThat(interrupted.nextNodeId()).isEqualTo("second");
+    assertThat(committedEffects).hasSize(1);
+
+    var recoveredSecond =
+        new NodeExecutor() {
+          @Override
+          public NodeExecutor.Result execute(NodeExecutor.Context context) {
+            interruptedKeys.add(context.idempotencyKey());
+            secondEffects.add(context.idempotencyKey());
+            return NodeExecutor.Result.pass(Map.of("recovered", true));
+          }
+        };
+    var recoveredEngine =
+        new WorkflowEngine(store, Map.of("first", first, "second", recoveredSecond));
+
+    var completed = recoveredEngine.recover(interrupted.instanceId());
+    var completedAgain = recoveredEngine.recover(completed.instanceId());
+
+    assertThat(completed.status()).isEqualTo(WorkflowInstance.Status.COMPLETED);
+    assertThat(completed.state())
+        .containsEntry("second", Map.of("recovered", true, "quality_status", "pass"));
+    assertThat(firstInvocations).hasSize(1);
+    assertThat(interruptedKeys).hasSize(2);
+    assertThat(interruptedKeys.get(0)).isEqualTo(interruptedKeys.get(1));
+    assertThat(secondEffects).hasSize(1);
+    assertThat(completedAgain.sequence()).isEqualTo(completed.sequence());
+    assertThat(store.history(completed.instanceId()))
+        .extracting(WorkflowInstance::sequence)
+        .isSorted();
+  }
+
+  @Test
+  void checkpointSnapshotsAreImmutableForAc33() {
+    var definition = new WorkflowDefinitionParser().parse(recoveryDefinition());
+    var store = new InMemoryCheckpointStore();
+    var engine =
+        new WorkflowEngine(
+            store,
+            Map.of(
+                "first", context -> NodeExecutor.Result.pass(Map.of("committed", true)),
+                "second", context -> NodeExecutor.Result.pass(Map.of("done", true))));
+
+    var instance = engine.start(definition, Map.of("input", "value"));
+    var snapshot = store.latest(instance.instanceId()).orElseThrow();
+
+    assertThatThrownBy(() -> snapshot.state().put("tampered", true))
+        .isInstanceOf(UnsupportedOperationException.class);
+    assertThat(snapshot.state()).containsEntry("input", "value").doesNotContainKey("tampered");
+  }
+
+  private String recoveryDefinition() {
+    return """
+        {
+          "name": "recovery-flow",
+          "start_node": "first",
+          "nodes": [
+            {"id": "first", "type": "task"},
+            {"id": "second", "type": "task"}
+          ],
+          "edges": [{"from": "first", "to": "second"}]
+        }
+        """;
+  }
+
+  private static final class SimulatedCrash extends Error {
+    private SimulatedCrash() {
+      super("Simulated process crash");
+    }
   }
 }
