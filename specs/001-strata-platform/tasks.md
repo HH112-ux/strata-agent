@@ -255,10 +255,10 @@
 
 每个示例先写失败测试，再实现最小行为；通过 `./mvnw -pl examples/<module> -am verify` 后，附一条运行命令、测试结果与 traceId。每个示例一个任务、一个 PR。
 
-- [ ] T110 实现并验证 E01 Provider 切换示例 in `examples/provider-switch`（AC: AC-1.1, AC-1.4）（FR: FR-1）（NFR: NFR-9）（Depends: T020, T026, T035）
-- [ ] T111 实现并验证 E02 Function Calling 示例 in `examples/function-calling`（AC: AC-1.1, AC-1.2, AC-1.3）（FR: FR-2, FR-3）（Depends: T022, T025, T035）
+- [x] T110 实现并验证 E01 Provider 切换示例 in `examples/provider-switch`（AC: AC-1.1, AC-1.4）（FR: FR-1）（NFR: NFR-9）（Depends: T020, T026, T035）
+- [x] T111 实现并验证 E02 Function Calling 示例 in `examples/function-calling`（AC: AC-1.1, AC-1.2, AC-1.3）（FR: FR-2, FR-3）（Depends: T022, T025, T035）
 - [ ] T112 实现并验证 E03 MCP 网关示例 in `examples/mcp-gateway`（AC: AC-4.1, AC-4.2, AC-4.3, AC-4.4, AC-4.5）（FR: FR-8）（Depends: T062, T063, T064, T065, T066, T067, T035, T134, T141）
-- [ ] T113 实现并验证 E04 单 Agent 任务闭环示例 in `examples/single-agent-loop`（AC: AC-2.1）（FR: FR-4）（Depends: T032, T034, T035）
+- [x] T113 实现并验证 E04 单 Agent 任务闭环示例 in `examples/single-agent-loop`（AC: AC-2.1）（FR: FR-4）（Depends: T032, T034, T035）
 - [ ] T114 实现并验证 E05 多 Agent 共识示例 in `examples/multi-agent-consensus`（AC: AC-2.2, AC-2.3, AC-2.4）（FR: FR-5）（Depends: T042, T043, T044, T035, T133, T140）
 - [ ] T115 实现并验证 E06 可恢复工作流示例 in `examples/recoverable-workflow`（AC: AC-3.1, AC-3.2, AC-3.3, AC-3.4）（FR: FR-6, FR-7）（Depends: T053, T054, T055, T056, T035）
 - [ ] T116 实现并验证 E07 持久记忆示例 in `examples/persistent-memory`（AC: AC-6.1, AC-6.4, AC-6.5）（FR: FR-12, FR-19）（Depends: T082, T087, T035）
