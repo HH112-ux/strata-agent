@@ -30,6 +30,7 @@
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <spring-ai.version>2.1.0</spring-ai.version>
+    <coverage.minimum>0.60</coverage.minimum>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -49,4 +50,42 @@
       </dependency>
     </dependencies>
   </dependencyManagement>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId><artifactId>spotless-maven-plugin</artifactId>
+        <version>2.46.1</version>
+        <configuration><java><googleJavaFormat><version>1.28.0</version></googleJavaFormat><removeUnusedImports/><trimTrailingWhitespace/><endWithNewline/></java></configuration>
+        <executions><execution><id>spotless-check</id><phase>verify</phase><goals><goal>check</goal></goals></execution></executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-checkstyle-plugin</artifactId><version>3.6.0</version>
+        <configuration><configLocation>config/checkstyle/checkstyle.xml</configLocation><includeTestSourceDirectory>true</includeTestSourceDirectory></configuration>
+        <executions><execution><phase>verify</phase><goals><goal>check</goal></goals></execution></executions>
+      </plugin>
+      <plugin>
+        <groupId>com.github.spotbugs</groupId><artifactId>spotbugs-maven-plugin</artifactId><version>4.9.8.5</version>
+        <configuration><threshold>Medium</threshold></configuration>
+        <executions><execution><phase>verify</phase><goals><goal>check</goal></goals></execution></executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-enforcer-plugin</artifactId><version>3.6.1</version>
+        <executions><execution><id>enforce</id><goals><goal>enforce</goal></goals><configuration><rules>
+          <requireJavaVersion><version>[21,)</version></requireJavaVersion><requireMavenVersion><version>[3.9.16,3.9.17)</version></requireMavenVersion><dependencyConvergence/>
+        </rules></configuration></execution></executions>
+      </plugin>
+      <plugin>
+        <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>0.8.13</version>
+        <executions>
+          <execution><id>prepare-agent</id><goals><goal>prepare-agent</goal></goals></execution>
+          <execution><id>report</id><phase>verify</phase><goals><goal>report</goal></goals></execution>
+          <execution><id>check-coverage</id><phase>verify</phase><goals><goal>check</goal></goals><configuration><rules><rule><element>BUNDLE</element><limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>${coverage.minimum}</minimum></limit></limits></rule></rules></configuration></execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.5.0</version>
+        <executions><execution><id>source-language</id><phase>verify</phase><goals><goal>exec</goal></goals><configuration><environmentVariables><STRATA_ROOT>${maven.multiModuleProjectDirectory}</STRATA_ROOT></environmentVariables><executable>python3</executable><arguments><argument>${maven.multiModuleProjectDirectory}/scripts/check_source_language.py</argument></arguments></configuration></execution></executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>
