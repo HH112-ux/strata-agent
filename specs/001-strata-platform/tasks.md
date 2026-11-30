@@ -93,20 +93,20 @@
 
 ### 测试（先失败，后实现）
 
-- [ ] T030 [P] [US2] 编写单 Agent 任务循环测试 in `platform/agent-core/src/test/java`（AC: AC-2.1）（FR: FR-4）（Depends: T025）
-- [ ] T031 [US2] 编写工具失败回填、步数上限、预算熔断与有限重试测试（仅只读/幂等且备选 Agent 可用时重试一次，否则待人工）in `platform/agent-core/src/test/java`（AC: AC-1.3, AC-2.4）（FR: FR-4）（NFR: NFR-2）（Depends: T022）
+- [x] T030 [P] [US2] 编写单 Agent 任务循环测试 in `platform/agent-core/src/test/java`（AC: AC-2.1）（FR: FR-4）（Depends: T025）
+- [x] T031 [US2] 编写工具失败回填、步数上限、预算熔断与有限重试测试（仅只读/幂等且备选 Agent 可用时重试一次，否则待人工）in `platform/agent-core/src/test/java`（AC: AC-1.3, AC-2.4）（FR: FR-4）（NFR: NFR-2）（Depends: T022）
 - [ ] T036 [US2] 建立最小冒烟评测集与确定性运行脚本 in `evals/smoke.jsonl`（AC: AC-1.1, AC-2.1）（FR: FR-11, FR-17）（NFR: NFR-6）（Depends: T030, T032）
 - [x] T139 编写日志与 trace 脱敏测试（密钥、完整提示词与个人敏感字段不得落原文）in `platform/agent-observability/src/test/java`（AC: AC-1.5, AC-5.1）（FR: FR-9）（NFR: NFR-3, NFR-4, NFR-11）（Depends: T024）
 
 ### 实现
 
-- [ ] T032 [US2] 实现任务循环与终止判定 in `platform/agent-core/src/main/java`（AC: AC-2.1）（FR: FR-4）（Depends: T030, T021, T022）
-- [ ] T135 实现最小任务预算熔断（按任务配置 token/成本上限，超限即终止并返回终止原因与已用成本）in `platform/agent-core/src/main/java`（AC: AC-2.4）（NFR: NFR-2）（Depends: T032）
-- [ ] T029 [US1] 实现任务提交、查询与 trace 查询 HTTP API，并校验与 OpenAPI 契约一致 in `platform/agent-core/src/main/java`（AC: AC-1.1, AC-5.1）（FR: FR-9）（Depends: T025, T032, T034）
-- [ ] T033 [US2] 实现短期上下文与超长裁剪 in `platform/agent-core/src/main/java`（AC: AC-2.1）（FR: FR-4）（Depends: T032）
-- [ ] T034 [US2] 实现工具选择与失败回填 in `platform/agent-core/src/main/java`（AC: AC-1.3, AC-2.4）（FR: FR-4）（NFR: NFR-2）（Depends: T031, T032）
+- [x] T032 [US2] 实现任务循环与终止判定 in `platform/agent-core/src/main/java`（AC: AC-2.1）（FR: FR-4）（Depends: T030, T021, T022）
+- [x] T135 实现最小任务预算熔断（按任务配置 token/成本上限，超限即终止并返回终止原因与已用成本）in `platform/agent-core/src/main/java`（AC: AC-2.4）（NFR: NFR-2）（Depends: T032）
+- [x] T029 [US1] 实现任务提交、查询与 trace 查询 HTTP API，并校验与 OpenAPI 契约一致 in `platform/agent-core/src/main/java`（AC: AC-1.1, AC-5.1）（FR: FR-9）（Depends: T025, T032, T034）
+- [x] T033 [US2] 实现短期上下文与超长裁剪 in `platform/agent-core/src/main/java`（AC: AC-2.1）（FR: FR-4）（Depends: T032）
+- [x] T034 [US2] 实现工具选择与失败回填 in `platform/agent-core/src/main/java`（AC: AC-1.3, AC-2.4）（FR: FR-4）（NFR: NFR-2）（Depends: T031, T032）
 - [ ] T123 在基础设施 Compose 中增加应用服务与健康检查 in `docker-compose.yml`（AC: NFR-12）（NFR: NFR-12）（Depends: T018, T028）
-- [ ] T125 实现模型 + 工具与任务 API 契约的闭环集成测试 in `platform/agent-core/src/test/java`（AC: AC-1.1, AC-5.1）（FR: FR-1, FR-2, FR-9）（NFR: NFR-6, NFR-12）（Depends: T029, T034）
+- [x] T125 实现模型 + 工具与任务 API 契约的闭环集成测试 in `platform/agent-core/src/test/java`（AC: AC-1.1, AC-5.1）（FR: FR-1, FR-2, FR-9）（NFR: NFR-6, NFR-12）（Depends: T029, T034）
 - [ ] T124 编写一键冒烟脚本并验证模型调用 + 工具调用链路 in `scripts/smoke.sh`（AC: AC-1.1, NFR-12）（FR: FR-17）（NFR: NFR-6, NFR-12）（Depends: T029, T034, T125）
 - [x] T132 实现日志与 trace 脱敏 in `platform/agent-observability/src/main/java`（AC: AC-1.5, AC-5.1）（FR: FR-9）（NFR: NFR-3, NFR-4, NFR-11）（Depends: T139）
 - [ ] T035 建立 9 个示例模块目录骨架与统一运行入口 in `examples/pom.xml`（AC: FR-14）（FR: FR-14）（Depends: T007, T010）
