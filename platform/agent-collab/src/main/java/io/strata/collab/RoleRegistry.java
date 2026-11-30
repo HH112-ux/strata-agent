@@ -1,5 +1,6 @@
 package io.strata.collab;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -45,6 +46,17 @@ public final class RoleRegistry {
    */
   public RegisteredRole find(String roleId) {
     return roles.get(roleId);
+  }
+
+  /**
+   * Lists registered roles in deterministic identifier order.
+   *
+   * @return immutable role list
+   */
+  public List<RegisteredRole> roles() {
+    return roles.values().stream()
+        .sorted((left, right) -> left.role().id().compareTo(right.role().id()))
+        .toList();
   }
 
   byte[] authenticationKey(String roleId) {
