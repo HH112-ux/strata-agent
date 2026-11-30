@@ -91,7 +91,7 @@ class WorkflowBranchExecutionTest {
     executed = new ArrayList<>(WorkflowEvents.appendExecuted(executed, "inspect"));
 
     assertThat(first.sequence()).isEqualTo(1);
-    assertThat(events).extracting(WorkflowInstance.Event::sequence).containsExactly(1, 2);
+    assertThat(events).extracting(WorkflowInstance.Event::sequence).containsExactly(1L, 2L);
     assertThat(events).extracting(WorkflowInstance.Event::type)
         .containsExactly("workflow_started", "node_executed");
     assertThat(executed).containsExactly("draft", "inspect");
