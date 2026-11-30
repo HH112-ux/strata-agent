@@ -10,7 +10,7 @@
     </module>
     <module name="JavadocType">
       <property name="scope" value="public"/>
-      <property name="authorFormat" value="@author Caspian"/>
+      <property name="authorFormat" value="Caspian"/>
     </module>
     <module name="JavadocMethod"/>
     <module name="RegexpSinglelineJava">
