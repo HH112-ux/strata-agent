@@ -1,6 +1,6 @@
 # D6 模型 / 提示词 / 工具版本登记
 # 路径：docs/agent/releases.yaml
-# 依据：《Agent 开发标准》§3 D6（本地副本：/Users/caspian/ai开发规范/agent-development-standard.md）
+# 依据：《Agent 开发标准》§3 D6（本地副本：agent-development-standard.md）
 # 目的：让"上周那条回答用的是哪一版"可回答；让回滚有明确目标。
 # 现状：无任何已部署的模型/prompt/工具版本，仅登记变更政策与规则。
 # ［本团队］字段与变更分级为团队约定；无行业标准格式。
