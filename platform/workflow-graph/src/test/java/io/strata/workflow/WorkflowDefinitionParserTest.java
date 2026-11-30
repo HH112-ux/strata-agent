@@ -17,8 +17,10 @@ class WorkflowDefinitionParserTest {
             "review",
             "draft",
             List.of(
-                new WorkflowDefinition.Node("draft", WorkflowDefinition.NodeType.TASK, null, "draft"),
-                new WorkflowDefinition.Node("review", WorkflowDefinition.NodeType.HUMAN, null, null)),
+                new WorkflowDefinition.Node(
+                    "draft", WorkflowDefinition.NodeType.TASK, null, "draft"),
+                new WorkflowDefinition.Node(
+                    "review", WorkflowDefinition.NodeType.HUMAN, null, null)),
             List.of(
                 new WorkflowDefinition.Edge("draft", "review", condition),
                 new WorkflowDefinition.Edge("draft", "draft", null)));
@@ -27,7 +29,8 @@ class WorkflowDefinitionParserTest {
     assertThat(definition.outgoingEdges("draft")).hasSize(2);
     assertThat(condition.matches(Map.of("draft", Map.of("score", 1)))).isTrue();
     assertThat(condition.matches(Map.of("draft", Map.of("score", 2)))).isFalse();
-    assertThat(WorkflowDefinition.NodeType.from("task")).isEqualTo(WorkflowDefinition.NodeType.TASK);
+    assertThat(WorkflowDefinition.NodeType.from("task"))
+        .isEqualTo(WorkflowDefinition.NodeType.TASK);
     assertThat(WorkflowDefinition.NodeType.TASK.value()).isEqualTo("task");
   }
 
