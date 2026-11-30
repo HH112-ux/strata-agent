@@ -11,6 +11,14 @@ public enum ErrorCode {
   MODEL_CALL_FAILED("E-MODEL-CALL_FAILED"),
   /** Tool invocation rejected by policy. */
   TOOL_NOT_ALLOWED("E-TOOL-PERMISSION_DENIED"),
+  /** Tool execution exceeded its timeout. */
+  TOOL_TIMEOUT("E-TOOL-TIMEOUT"),
+  /** Tool output exceeded its registered limit. */
+  TOOL_OUTPUT_LIMIT("E-TOOL-OUTPUT_LIMIT"),
+  /** Tool concurrency limit was reached. */
+  TOOL_CONCURRENCY_LIMIT("E-TOOL-CONCURRENCY_LIMIT"),
+  /** Tool handler failed. */
+  TOOL_EXECUTION_FAILED("E-TOOL-EXECUTION_FAILED"),
   /** Workflow execution rejected. */
   WORKFLOW_REJECTED("E-WORKFLOW-REJECTED"),
   /** Permission denied. */
