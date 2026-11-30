@@ -208,18 +208,4 @@ class WorkflowDefinitionParserTest {
         }
         """;
   }
-
-  private String identifierDefinition(String startNodeId, String nodeId, String rollbackTarget) {
-    return """
-        {
-          "name": "identifier-flow",
-          "start_node": "%s",
-          "nodes": [
-            {"id": "%s", "type": "task", "rollback_target": "%s"}
-          ],
-          "edges": []
-        }
-        """
-        .formatted(startNodeId, nodeId, rollbackTarget);
-  }
 }
