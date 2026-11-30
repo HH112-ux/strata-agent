@@ -4,54 +4,81 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class HumanInterventionAndRollbackTest {
 
   @Test
-  void executesTasksAndRecordsBranchEventsForAc31() {
-    var definition = definition(false);
-    var execution =
-        new TaskExecution(
-            Map.of("draft", context -> NodeExecutor.Result.pass(Map.of("ok", true))),
-            new TransitionSelector());
+  void pausesAtHumanNodesAndResumesFromTheCheckpointForAc32() {
+    var definition =
+        new WorkflowDefinition(
+            "human-flow",
+            "prepare",
+            List.of(
+                new WorkflowDefinition.Node(
+                    "prepare", WorkflowDefinition.NodeType.TASK, null, null),
+                new WorkflowDefinition.Node(
+                    "approval", WorkflowDefinition.NodeType.HUMAN, null, null),
+                new WorkflowDefinition.Node(
+                    "finish", WorkflowDefinition.NodeType.TASK, null, null)),
+            List.of(
+                new WorkflowDefinition.Edge("prepare", "approval", null),
+                new WorkflowDefinition.Edge("approval", "finish", null)));
+    var finishCalls = new AtomicInteger();
+    var engine =
+        new WorkflowEngine(
+            new InMemoryCheckpointStore(),
+            Map.of(
+                "prepare", context -> NodeExecutor.Result.pass(Map.of("ready", true)),
+                "finish",
+                    context -> {
+                      finishCalls.incrementAndGet();
+                      return NodeExecutor.Result.pass(Map.of("published", true));
+                    }));
 
-    var result =
-        execution.execute(
-            instance(definition, "draft", 0, Map.of(), List.of()), definition.node("draft"));
+    var paused = engine.start(definition, Map.of());
 
-    assertThat(result.status()).isEqualTo(WorkflowInstance.Status.RUNNING);
-    assertThat(result.nextNodeId()).isEqualTo("inspect");
-    assertThat(result.state()).containsEntry("draft", Map.of("ok", true, "quality_status", "pass"));
-    assertThat(result.executedNodeIds()).containsExactly("draft");
-    assertThat(result.events())
+    assertThat(paused.status()).isEqualTo(WorkflowInstance.Status.PAUSED);
+    assertThat(paused.nextNodeId()).isEqualTo("approval");
+    assertThat(engine.get(paused.instanceId()).status()).isEqualTo(WorkflowInstance.Status.PAUSED);
+    assertThat(finishCalls).hasValue(0);
+
+    var completed = engine.resume(paused.instanceId(), Map.of("approved", true));
+    var recovered = engine.recover(completed.instanceId());
+
+    assertThat(completed.status()).isEqualTo(WorkflowInstance.Status.COMPLETED);
+    assertThat(finishCalls).hasValue(1);
+    assertThat(completed.events())
         .extracting(WorkflowInstance.Event::type)
-        .containsExactly("node_executed", "branch_selected");
+        .contains("human_paused", "human_resumed");
+    assertThat(recovered.sequence()).isEqualTo(completed.sequence());
   }
 
   @Test
   void rollsBackWithCorrectionInformationForAc34() {
     var definition = definition(true);
-    var execution =
-        new TaskExecution(
+    var engine =
+        new WorkflowEngine(
+            new InMemoryCheckpointStore(),
             Map.of(
+                "draft",
+                    context ->
+                        NodeExecutor.Result.pass(
+                            Map.of("text", context.correction() == null ? "initial" : "corrected")),
                 "inspect",
-                context -> NodeExecutor.Result.fail(Map.of("score", 0), "missing evidence")),
-            new TransitionSelector());
-    var initial =
-        instance(
-            definition, "inspect", 1, Map.of("draft", Map.of("text", "initial")), List.of("draft"));
+                    context ->
+                        context.correction() == null
+                            ? NodeExecutor.Result.fail(Map.of("score", 0), "missing evidence")
+                            : NodeExecutor.Result.pass(Map.of("score", 1)),
+                "publish", context -> NodeExecutor.Result.pass(Map.of("published", true))));
 
-    var result = execution.execute(initial, definition.node("inspect"));
+    var completed = engine.start(definition, Map.of());
 
-    assertThat(result.status()).isEqualTo(WorkflowInstance.Status.RUNNING);
-    assertThat(result.nextNodeId()).isEqualTo("draft");
-    assertThat(result.state()).doesNotContainKey("draft");
-    assertThat(result.state())
-        .containsEntry(
-            "inspect",
-            Map.of("score", 0, "quality_status", "fail", "failure_reason", "missing evidence"));
-    assertThat(result.corrections())
+    assertThat(completed.status()).isEqualTo(WorkflowInstance.Status.COMPLETED);
+    assertThat(completed.executedNodeIds())
+        .containsExactly("draft", "inspect", "draft", "inspect", "publish");
+    assertThat(completed.corrections())
         .singleElement()
         .satisfies(
             correction -> {
@@ -59,7 +86,9 @@ class HumanInterventionAndRollbackTest {
               assertThat(correction.targetNodeId()).isEqualTo("draft");
               assertThat(correction.reason()).isEqualTo("missing evidence");
             });
-    assertThat(result.events())
+    assertThat(completed.state())
+        .containsEntry("draft", Map.of("text", "corrected", "quality_status", "pass"));
+    assertThat(completed.events())
         .extracting(WorkflowInstance.Event::type)
         .contains("correction_requested");
   }
