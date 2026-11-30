@@ -6,7 +6,7 @@ import java.util.Objects;
  * One authenticated routing record retained for trace inspection.
  *
  * <p>The package-private constructor ensures callers outside this package can obtain records only
- * after authentication and routing.
+ * from {@link MessageRouter} after authentication and routing.
  *
  * @author Caspian
  */
