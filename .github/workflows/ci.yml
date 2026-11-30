@@ -64,3 +64,73 @@ jobs:
       - name: Check docs baseline
         # 失败条件：任一 YAML 无法解析或非映射、任一相对链接指向不存在的路径、模板缺必填小节。
         run: python .github/scripts/check_docs.py
+
+  build:
+    name: Build and test (Java 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Compile test and enforce coverage
+        run: |
+          if [ -f platform/strata-app/src/main/java/io/strata/app/StrataApplication.java ]; then
+            ./mvnw -B verify
+          else
+            ./mvnw -B verify -pl '!platform/strata-app'
+          fi
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-and-coverage-reports
+          path: |
+            **/target/surefire-reports/**
+            **/target/site/jacoco/**
+          retention-days: 7
+
+  source-quality:
+    name: Source quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Spotless
+        run: ./mvnw -B spotless:check
+      - name: Javadoc
+        run: |
+          if [ -f platform/strata-app/src/main/java/io/strata/app/StrataApplication.java ]; then
+            ./mvnw -B -am javadoc:javadoc
+          else
+            ./mvnw -B -am javadoc:javadoc -pl '!platform/strata-app'
+          fi
+      - name: English source and Javadoc author checks
+        run: python scripts/check_source_language.py
+
+  infrastructure-check:
+    name: Infrastructure configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate infrastructure Compose
+        if: hashFiles('docker-compose.yml') != ''
+        run: docker compose config --quiet
+
+  config-scan:
+    name: Hardcoded configuration scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan connection strings and absolute paths
+        run: python scripts/check_hardcoded_config.py

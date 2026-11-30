@@ -1,6 +1,6 @@
 # D5 可观测性与成本
 # 路径：docs/agent/observability.yaml
-# 依据：《Agent 开发标准》§3 D5（本地副本：/Users/caspian/ai开发规范/agent-development-standard.md）
+# 依据：《Agent 开发标准》§3 D5（本地副本：agent-development-standard.md）
 # 仓库约束：constitution Art. V（每次运行必须有 traceId）与 NFR-11（Actuator/Micrometer 指标）。
 # ［本团队］字段白名单、采样率与预算为团队约定；字段命名尽量对齐 OpenTelemetry GenAI 约定。
 

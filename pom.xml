@@ -83,6 +83,10 @@
         </executions>
       </plugin>
       <plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-javadoc-plugin</artifactId>
+        <executions><execution><id>javadoc</id><phase>verify</phase><goals><goal>javadoc</goal></goals></execution></executions>
+      </plugin>
+      <plugin>
         <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.5.0</version>
         <executions><execution><id>source-language</id><phase>verify</phase><goals><goal>exec</goal></goals><configuration><environmentVariables><STRATA_ROOT>${maven.multiModuleProjectDirectory}</STRATA_ROOT></environmentVariables><executable>python3</executable><arguments><argument>${maven.multiModuleProjectDirectory}/scripts/check_source_language.py</argument></arguments></configuration></execution></executions>
       </plugin>

@@ -1,6 +1,6 @@
 # D1 能力与权限契约 + D4 护栏与 HITL
 # 路径：docs/agent/capability-contract.yaml
-# 依据：《Agent 开发标准》§3 D1、§3 D4（本地副本：/Users/caspian/ai开发规范/agent-development-standard.md）
+# 依据：《Agent 开发标准》§3 D1、§3 D4（本地副本：agent-development-standard.md）
 # 范围：本文件描述 Strata 平台自身的工具执行面，不是某个业务 agent 的实例清单。
 #       任何示例模块、业务场景新增工具，必须先在此登记，才允许注册进 ToolRegistry（FR-2）。
 # ［本团队］字段结构沿用标准 starter-kit；工具风险判据为只读/写入、可逆性、账号权限、资金影响。
