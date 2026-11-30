@@ -126,6 +126,23 @@ jobs:
         if: hashFiles('docker-compose.yml') != ''
         run: docker compose config --quiet
 
+  m1-smoke:
+    name: M1 Compose smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start application stack
+        run: docker compose up -d --build --wait
+      - name: Run task and trace smoke test
+        run: ./scripts/smoke.sh
+      - name: Show stack logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
+
   config-scan:
     name: Hardcoded configuration scan
     runs-on: ubuntu-latest
