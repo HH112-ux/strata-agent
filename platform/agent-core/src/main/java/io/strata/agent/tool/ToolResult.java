@@ -1,4 +1,4 @@
-package io.strata.tool;
+package io.strata.agent.tool;
 
 /**
  * Normalized tool execution outcome.
