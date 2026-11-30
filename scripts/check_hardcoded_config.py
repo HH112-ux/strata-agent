@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 CONNECTION = re.compile(r"(?:jdbc:postgresql|redis)://(?!placeholder\.invalid)", re.IGNORECASE)
+COMPOSE_POSTGRES = "jdbc:postgresql://postgres:5432/${STRATA_POSTGRES_DB:-strata}"
 ABSOLUTE_PATH = re.compile(r"/(?:Users|home|opt)/[A-Za-z0-9._-]+/")
 SKIP = {".env.example", "scripts/check_hardcoded_config.py"}
 errors = []
@@ -22,7 +23,13 @@ for name in files:
     except UnicodeDecodeError:
         continue
     for number, line in enumerate(lines, 1):
-        if CONNECTION.search(line) or ABSOLUTE_PATH.search(line):
+        # Compose service DNS is container-local, not a machine-specific endpoint.
+        candidate = (
+            line.replace(COMPOSE_POSTGRES, "jdbc:postgresql://placeholder.invalid/")
+            if name == "docker-compose.yml"
+            else line
+        )
+        if CONNECTION.search(candidate) or ABSOLUTE_PATH.search(line):
             errors.append(f"{name}:{number}: hardcoded connection string or machine path")
 if errors:
     print("\n".join(errors), file=sys.stderr)
