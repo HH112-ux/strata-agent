@@ -1,14 +1,22 @@
 package io.strata.mcp;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.strata.agent.tool.ToolResult;
 import io.strata.tool.ToolDefinition;
 import java.net.URI;
 import java.nio.file.Path;
-import java.time.Duration;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,33 +26,100 @@ class McpGatewayTest {
 
   @TempDir Path root;
 
-  @Test
-  void rejectsTransportRegistrationWhenAttestedVersionDiffersForT141() {
-    var callers =
+  private MutableClock clock;
+  private InMemoryMcpAudit audit;
+  private McpToolClient client;
+  private AtomicInteger transportCalls;
+  private ConfiguredCallerRegistry callers;
+  private McpTrustRegistry trust;
+  private McpSandbox sandbox;
+
+  @BeforeEach
+  void setUp() {
+    clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+    audit = new InMemoryMcpAudit();
+    transportCalls = new AtomicInteger();
+    callers =
         new ConfiguredCallerRegistry(
-            Map.of("reader-token", new ConfiguredCaller("reader", Set.of("read"))));
-    var trust =
+            Map.of(
+                "reader-token", new ConfiguredCaller("reader", Set.of("read")),
+                "guest-token", new ConfiguredCaller("guest", Set.of())));
+    trust =
         new McpTrustRegistry()
             .register(
                 new McpServerTrust(
                     "catalog", "1.0.0", Set.of("read"), Map.of("reader", Set.of("read"))));
-    var sandbox = new McpSandbox();
+    sandbox = new McpSandbox();
     sandbox.registerPolicy(new McpSandboxPolicy("catalog", Set.of(ENDPOINT), Set.of(root)));
+    client =
+        new McpToolClient(callers, trust, new FixedWindowRateLimiter(2, clock), audit, sandbox, 2);
+    client.registerTransport(
+        "catalog",
+        ENDPOINT,
+        transport(
+            "1.0.0",
+            call -> {
+              transportCalls.incrementAndGet();
+              return ToolResult.success("catalog-result");
+            }));
+    client.registerTool("catalog", definition("lookup", Set.of("read"), 1024));
+  }
 
-    try (var client =
-        new McpToolClient(
-            callers, trust, new FixedWindowRateLimiter(2), new InMemoryMcpAudit(), sandbox, 2)) {
-      client.registerTool("catalog", definition("lookup", Set.of("read"), 1024));
+  @AfterEach
+  void tearDown() {
+    client.close();
+  }
 
-      assertThatThrownBy(
-              () ->
-                  client.registerTransport(
-                      "catalog",
-                      ENDPOINT,
-                      transport("2.0.0", call -> ToolResult.success("drifted"))))
-          .isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("version");
-    }
+  @Test
+  void deniesCallerWithoutScopeAndAuditsForAc42() {
+    var result = client.invoke(invocation("guest-token", "lookup", Map.of(), "trace-denied"));
+
+    assertThat(result.success()).isFalse();
+    assertThat(result.errorCode()).isEqualTo(McpErrorCode.PERMISSION_DENIED.getCode());
+    assertThat(result.status()).isEqualTo("denied");
+    assertThat(transportCalls).hasValue(0);
+    assertThat(audit.findByTraceId("trace-denied"))
+        .singleElement()
+        .satisfies(
+            record -> {
+              assertThat(record.callerId()).isEqualTo("guest");
+              assertThat(record.toolName()).isEqualTo("lookup");
+              assertThat(record.status()).isEqualTo("denied");
+            });
+  }
+
+  @Test
+  void rejectsUnknownAndSpoofedCallerCredentialsForAc42() {
+    assertThat(callers.authenticate("unknown-token")).isEmpty();
+    assertThat(callers.authenticate("reader")).isEmpty();
+    assertThat(transportCalls).hasValue(0);
+  }
+
+  @Test
+  void rejectsPrincipalIssuedByAnotherAuthenticatorForAc42() {
+    var otherAuthenticator =
+        new ConfiguredCallerRegistry(
+            Map.of("other-token", new ConfiguredCaller("reader", Set.of("read"))));
+    var spoofed = otherAuthenticator.authenticate("other-token").orElseThrow();
+
+    var result =
+        client.invoke(new McpInvocation(spoofed, "catalog", "lookup", Map.of(), "trace-spoofed"));
+
+    assertThat(result.errorCode()).isEqualTo(McpErrorCode.PERMISSION_DENIED.getCode());
+    assertThat(transportCalls).hasValue(0);
+    assertThat(audit.findByTraceId("trace-spoofed"))
+        .singleElement()
+        .satisfies(record -> assertThat(record.callerId()).isEqualTo("unverified"));
+  }
+
+  @Test
+  void rejectsTransportRegistrationWhenAttestedVersionDiffersForT141() {
+    assertThatThrownBy(
+            () ->
+                client.registerTransport(
+                    "catalog", ENDPOINT, transport("2.0.0", call -> ToolResult.success("drifted"))))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("version");
   }
 
   private static ToolDefinition definition(String name, Set<String> scopes, long maxOutputBytes) {
@@ -53,9 +128,18 @@ class McpGatewayTest {
         name + " tool",
         Map.of("type", "object"),
         scopes,
-        Duration.ofSeconds(1),
+        java.time.Duration.ofSeconds(1),
         maxOutputBytes,
         1);
+  }
+
+  private McpInvocation invocation(
+      String credential, String tool, Map<String, Object> arguments, String traceId) {
+    return new McpInvocation(verifiedCaller(credential), "catalog", tool, arguments, traceId);
+  }
+
+  private VerifiedCaller verifiedCaller(String credential) {
+    return callers.authenticate(credential).orElseThrow();
   }
 
   private static McpTransport transport(String version, TransportInvocation invocation) {
@@ -75,5 +159,33 @@ class McpGatewayTest {
   @FunctionalInterface
   private interface TransportInvocation {
     ToolResult invoke(McpTransportCall call) throws Exception;
+  }
+
+  private static final class MutableClock extends Clock {
+
+    private final AtomicLong epochMilli;
+
+    private MutableClock(Instant start) {
+      epochMilli = new AtomicLong(start.toEpochMilli());
+    }
+
+    private void advanceSeconds(long seconds) {
+      epochMilli.addAndGet(seconds * 1000);
+    }
+
+    @Override
+    public ZoneId getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+      return this;
+    }
+
+    @Override
+    public Instant instant() {
+      return Instant.ofEpochMilli(epochMilli.get());
+    }
   }
 }
