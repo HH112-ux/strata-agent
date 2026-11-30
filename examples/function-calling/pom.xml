@@ -3,4 +3,11 @@
   <modelVersion>4.0.0</modelVersion>
   <parent><groupId>io.strata</groupId><artifactId>strata-examples</artifactId><version>0.1.0-SNAPSHOT</version><relativePath>../pom.xml</relativePath></parent>
   <artifactId>strata-example-function-calling</artifactId>
+  <dependencies>
+    <dependency><groupId>io.strata</groupId><artifactId>agent-core</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>io.strata</groupId><artifactId>framework-adapter</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>io.strata</groupId><artifactId>tool-runtime</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.assertj</groupId><artifactId>assertj-core</artifactId><scope>test</scope></dependency>
+  </dependencies>
 </project>
