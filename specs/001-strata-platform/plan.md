@@ -2,11 +2,11 @@
 
 **Feature ID**: `001-strata-platform`
 **Spec**: [`./spec.md`](./spec.md)
-**Status**: Draft
+**Status**: Implementing
 **Author**: Caspian | **Reviewers**: Caspian（单人仓库阶段，评审人待扩充）
 **Last Updated**: 2026-11-29
 **Planning Basis**: ADR-0002～ADR-0006；2026-11-29 设计定稿
-**Gate Status**: G1/G2 Pending（需独立评审会话确认）
+**Gate Status**: G1/G2 Approved（2026-11-29，负责人评审批准）
 
 ## 1. 摘要（Summary）
 
@@ -31,7 +31,7 @@ Java 21 LTS、Maven 3.9.x Wrapper、Spring Boot 4.0.x、Spring AI 2.1.x 已由 A
 
 | Article | 结论（Pass / Pending / Exception） | 证据或例外说明 |
 | --- | --- | --- |
-| I 文档先行与规格即契约 | Pending | spec 已更新为 InReview；任务追溯将在本轮补齐，G1/G2 需独立评审 |
+| I 文档先行与规格即契约 | Pass | spec/plan/tasks 已完成并经 G1/G2 批准；实现按任务追溯 |
 | II 每层必须有可运行证据与测试 | Pending | 各里程碑以“可运行命令 + 测试 + trace”为 Checkpoint，见 §8；尚无实现证据 |
 | III 敏感信息零入库与受控执行 | Pass（设计） | 环境变量注入、工具默认拒绝、MCP 只读默认；实现测试见 T012/T019/T021–T023/T063–T066 |
 | IV 自主设计与对外口径一致 | Pass（设计） | 文档统一自主设计口径；发布前走查 T104 |
@@ -39,7 +39,7 @@ Java 21 LTS、Maven 3.9.x Wrapper、Spring Boot 4.0.x、Spring AI 2.1.x 已由 A
 | VI 简约与复杂度留痕 | Pass（设计） | 单仓多模块、MCP 网关、自建恢复状态机、对照适配器、pgvector 合库均在 §7 登记 |
 | VII 代码注释与语言规范 | Pass（设计） | 规则见 §11；CI 检查见 T013/T102 |
 
-**Gate 结论**：Pending。设计层面无未决阻塞项，但 G1/G2 不得由本 Agent 自批；在独立评审确认前，不得启动实现任务。
+**Gate 结论**：Approved。G1/G2 已于 2026-11-29 由负责人评审批准，允许按任务清单启动 M0 实现；实现证据仍在各里程碑 Checkpoint 累计。
 
 ## 4. 架构与数据流（Architecture & Data Flow）
 
@@ -189,7 +189,7 @@ flowchart LR
 
 ### 8.4 文档变更与 PR 拆分
 
-本轮规划基线刷新必须按以下三个 PR 顺序交付，而不是三个提交合在一个 PR 中。每个 PR 都建立在前一个 PR 已合并的基础上，分别通过文档完整性检查与独立评审后再进入下一个；G1/G2 始终保持 Pending，直到独立评审确认。
+本轮规划基线刷新已按以下三个 PR 顺序交付，而不是三个提交合在一个 PR 中。每个 PR 都建立在前一个 PR 已合并的基础上，分别通过文档完整性检查与独立评审；G1/G2 已于 2026-11-29 批准。
 
 1. **PR 1 — 行为契约与架构决策基线**（基于当前 `main`）：`specs/001-strata-platform/spec.md`、`docs/adr/0001-six-layer-stack-and-docs-first.md`、`docs/adr/0002-main-framework-spring-ai.md`、`docs/adr/0004-storage-and-middleware.md`、`docs/adr/0005-java-version-and-build-tool.md`、`docs/adr/0006-nine-example-modules-and-capability-mapping.md`。
    - 理由：先锁定可评审的行为契约与架构决策，作为后续计划、任务和运行期制品的共同基准。
@@ -198,7 +198,7 @@ flowchart LR
 3. **PR 3 — 任务追踪与工作规范同步**（基于 PR 2 合并后的提交）：`specs/001-strata-platform/tasks.md`、`specs/README.md`、`specs/_templates/plan.md`、`specs/_templates/tasks.md`、`.specify/memory/constitution.md`、`AGENTS.md`、`README.md`。
    - 理由：行为和实施方案定稿后再同步任务依赖、测试门禁与仓库工作规范，保持追溯链单向且可独立审查。
 
-三个 PR 顺序合并，分别通过文档完整性检查与独立评审；每个 PR 的实际变更行数（新增 + 删除）MUST ≤ 400，超过时先按 NFR-8 报告增长位置并取得拆分或例外批准。G1/G2 始终保持 Pending，直到独立评审确认；后一个 PR 不得提前塞入前一个 PR，未经用户明确要求不提交、不推送。
+三个 PR 已顺序合并，分别通过文档完整性检查与独立评审；每个 PR 的实际变更行数（新增 + 删除）MUST ≤ 400，超过时先按 NFR-8 报告增长位置并取得拆分或例外批准。G1/G2 已批准；后一个 PR 不得提前塞入前一个 PR，未经用户明确要求不提交、不推送。
 
 ## 9. 风险（Risks）
 
@@ -227,7 +227,7 @@ flowchart LR
 - [x] 9 个示例模块清单与六层映射 —— 已决：E01～E09（ADR-0006）
 - [ ] 是否提供独立前端控制台 —— 负责人：Caspian，截止：M4 启动前，阻塞：否（ADR-0007 预留）
 - [ ] 演示环境与 Compose 之外的部署形态 —— 负责人：Caspian，截止：M4 启动前，阻塞：否（ADR-0008 预留）
-- [ ] G1/G2 独立评审 —— 负责人：Caspian，截止：M0 实现启动前，阻塞：是
+- [x] G1/G2 独立评审 —— 已决：2026-11-29 负责人评审批准；阻塞：否
 
 ## 11. 编码规范（Coding Conventions）
 
