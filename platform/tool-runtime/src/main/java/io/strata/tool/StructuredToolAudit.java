@@ -22,6 +22,7 @@ public final class StructuredToolAudit implements ToolAudit {
     logger.info(
         "tool.audit",
         Map.of(
+            "traceId", record.traceId(),
             "tool", record.tool(),
             "status", record.status(),
             "duration_ms", record.durationMillis(),
