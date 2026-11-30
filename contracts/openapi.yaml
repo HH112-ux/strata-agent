@@ -1,0 +1,175 @@
+openapi: 3.1.0
+info:
+  title: Strata Task API
+  version: 1.0.0
+  description: Task submission, status, and trace query contract.
+paths:
+  /api/v1/tasks:
+    post:
+      operationId: submitTask
+      summary: Submit a task for asynchronous execution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskSubmission'
+      responses:
+        '202':
+          description: Task accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/tasks/{taskId}:
+    get:
+      operationId: getTask
+      summary: Get task status and result
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Current task state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskView'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/tasks/{taskId}/trace:
+    get:
+      operationId: getTaskTrace
+      summary: Get the complete trace for a task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Ordered trace spans
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TraceView'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Caller is not allowed to perform the operation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Task not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    TaskSubmission:
+      type: object
+      additionalProperties: false
+      required: [input]
+      properties:
+        input:
+          type: string
+          minLength: 1
+        model:
+          type: string
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+    TaskView:
+      type: object
+      required: [taskId, traceId, status, createdAt, updatedAt]
+      properties:
+        taskId:
+          type: string
+          format: uuid
+        traceId:
+          type: string
+        status:
+          type: string
+          enum: [queued, running, completed, pending_human, failed]
+        output:
+          type: [string, 'null']
+        error:
+          $ref: '#/components/schemas/Error'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TraceView:
+      type: object
+      required: [taskId, traceId, spans]
+      properties:
+        taskId:
+          type: string
+          format: uuid
+        traceId:
+          type: string
+        spans:
+          type: array
+          items:
+            $ref: '#/components/schemas/TraceSpan'
+    TraceSpan:
+      type: object
+      required: [spanId, parentSpanId, name, status, startedAt, durationMs]
+      properties:
+        spanId:
+          type: string
+        parentSpanId:
+          type: [string, 'null']
+        name:
+          type: string
+          enum: [run, model_call, tool_call, retrieval, workflow_node, guardrail, handoff]
+        status:
+          type: string
+          enum: [ok, error, denied, timeout]
+        startedAt:
+          type: string
+          format: date-time
+        durationMs:
+          type: integer
+          minimum: 0
+        attributes:
+          type: object
+          additionalProperties: true
+    Error:
+      type: object
+      required: [code, message, traceId]
+      properties:
+        code:
+          type: string
+          pattern: '^E-(MODEL|TOOL|WORKFLOW|PERM|EVAL)-[A-Z0-9_]+$'
+        message:
+          type: string
+        traceId:
+          type: string
+        details:
+          type: object
+          additionalProperties:
+            type: string
