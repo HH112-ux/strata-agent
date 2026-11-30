@@ -10,7 +10,7 @@ import java.util.Optional;
 /**
  * Thread-safe in-memory append-only checkpoint store for tests and ephemeral prototypes.
  *
- * <p>This store is not durable and must not be used for production recovery. Use {@link
+ * <p>This store is not durable and must not be used for production recovery. Use {@code
  * JdbcCheckpointStore} or another durable {@link CheckpointStore} implementation instead.
  *
  * @author Caspian
