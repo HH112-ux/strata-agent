@@ -184,6 +184,17 @@ class SingleAgentFailureDegraderTest {
   }
 
   @Test
+  void marksPendingHumanWhenNoFallbackIsAvailableForAc24() {
+    DegradationResult result =
+        degrader.degrade(MESSAGE, WorkEffect.READ_ONLY, message -> failure("primary_failed"), null);
+
+    assertThat(result.result().status()).isEqualTo(AgentStatus.PENDING_HUMAN);
+    assertThat(result.result().terminationReason()).contains("primary_failed");
+    assertThat(result.attempts()).isEqualTo(1);
+    assertThat(result.fallbackUsed()).isFalse();
+  }
+
+  @Test
   void marksPendingHumanWhenFallbackAlsoFailsForAc24() {
     DegradationResult result =
         degrader.degrade(
