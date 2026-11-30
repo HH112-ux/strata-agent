@@ -109,9 +109,9 @@ jobs:
       - name: Javadoc
         run: |
           if [ -f platform/strata-app/src/main/java/io/strata/app/StrataApplication.java ]; then
-            ./mvnw -B -am javadoc:javadoc
+            ./mvnw -B -DskipTests package javadoc:javadoc
           else
-            ./mvnw -B -am javadoc:javadoc -pl '!platform/strata-app'
+            ./mvnw -B -DskipTests package javadoc:javadoc -pl '!platform/strata-app'
           fi
       - name: English source and Javadoc author checks
         run: python scripts/check_source_language.py
