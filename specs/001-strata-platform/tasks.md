@@ -47,17 +47,17 @@
 
 **目的**：让后续任务可构建、可测试、可扫描；不含业务行为。
 
-- [ ] T010 建立父 POM、9 个平台能力模块、1 个应用 bootstrap 模块（`strata-app`）与 Maven Wrapper（引用 `plan.md` §7 已批准的基础脚手架例外）in `pom.xml`、`.mvn/wrapper/`、`platform/*/pom.xml`（AC: N/A）（Depends: T017）
-- [ ] T011 配置 Spotless、Checkstyle/SpotBugs、Enforcer 与 Javadoc/注释语言检查 in `pom.xml`（AC: N/A）（FR: FR-18）（NFR: NFR-7）（Depends: T010）
-- [ ] T012 [P] 建立环境变量占位与配置加载约定（模型 provider、PostgreSQL、Redis）in `.env.example`（AC: NFR-9）（FR: FR-15, FR-16）（NFR: NFR-9）
-- [ ] T013 [P] 配置 CI：编译、单测、密钥扫描、Javadoc 与注释语言检查、覆盖率门槛（核心 ≥ 70%，其余 ≥ 60%）in `.github/workflows/ci.yml`（AC: NFR-3, NFR-7, NFR-10）（FR: FR-15, FR-17, FR-18）（NFR: NFR-6, NFR-10）（Depends: T010, T011）
-- [ ] T014 [P] 建立桩 provider 与可回放测试夹具 in `platform/framework-adapter/src/test/java`（AC: AC-1.4）（FR: FR-17）（NFR: NFR-2, NFR-6）（Depends: T010）
-- [ ] T015 [P] 建立统一错误码与异常基类 in `platform/agent-core/src/main/java`（AC: AC-1.2）（NFR: NFR-4）（Depends: T010）
-- [ ] T018 [P] 建立基础设施 Docker Compose（仅 PostgreSQL + pgvector、Redis）、Flyway 与基础设施健康检查 in `docker-compose.yml`、`db/migration`（AC: NFR-12）（NFR: NFR-12）（Depends: T010）
-- [ ] T019 [P] 实现启动配置校验：必填环境变量缺失即失败并输出字段名 in `platform/framework-adapter/src/main/java`（AC: NFR-9）（FR: FR-16）（NFR: NFR-9）（Depends: T010）
-- [ ] T028 创建应用 bootstrap 主类与 Dockerfile，装配 9 个能力模块并暴露健康入口 in `platform/strata-app/src/main/java`、`platform/strata-app/Dockerfile`（AC: NFR-12）（Depends: T010, T019）
-- [ ] T119 建立 Testcontainers PostgreSQL/Redis 集成测试基线 in `platform/strata-app/src/test/java`（AC: N/A）（NFR: NFR-6, NFR-10）（Depends: T018）
-- [ ] T120 在 CI 增加硬编码连接信息与绝对路径扫描 in `.github/workflows/ci.yml`（AC: NFR-9, SC-4）（FR: FR-15, FR-16）（NFR: NFR-3, NFR-9）（Depends: T013）
+- [x] T010 建立父 POM、9 个平台能力模块、1 个应用 bootstrap 模块（`strata-app`）与 Maven Wrapper（引用 `plan.md` §7 已批准的基础脚手架例外）in `pom.xml`、`.mvn/wrapper/`、`platform/*/pom.xml`（AC: N/A）（Depends: T017）
+- [x] T011 配置 Spotless、Checkstyle/SpotBugs、Enforcer 与 Javadoc/注释语言检查 in `pom.xml`（AC: N/A）（FR: FR-18）（NFR: NFR-7）（Depends: T010）
+- [x] T012 [P] 建立环境变量占位与配置加载约定（模型 provider、PostgreSQL、Redis）in `.env.example`（AC: NFR-9）（FR: FR-15, FR-16）（NFR: NFR-9）
+- [x] T013 [P] 配置 CI：编译、单测、密钥扫描、Javadoc 与注释语言检查、覆盖率门槛（核心 ≥ 70%，其余 ≥ 60%）in `.github/workflows/ci.yml`（AC: NFR-3, NFR-7, NFR-10）（FR: FR-15, FR-17, FR-18）（NFR: NFR-6, NFR-10）（Depends: T010, T011）
+- [x] T014 [P] 建立桩 provider 与可回放测试夹具 in `platform/framework-adapter/src/test/java`（AC: AC-1.4）（FR: FR-17）（NFR: NFR-2, NFR-6）（Depends: T010）
+- [x] T015 [P] 建立统一错误码与异常基类 in `platform/agent-core/src/main/java`（AC: AC-1.2）（NFR: NFR-4）（Depends: T010）
+- [x] T018 [P] 建立基础设施 Docker Compose（仅 PostgreSQL + pgvector、Redis）、Flyway 与基础设施健康检查 in `docker-compose.yml`、`db/migration`（AC: NFR-12）（NFR: NFR-12）（Depends: T010）
+- [x] T019 [P] 实现启动配置校验：必填环境变量缺失即失败并输出字段名 in `platform/framework-adapter/src/main/java`（AC: NFR-9）（FR: FR-16）（NFR: NFR-9）（Depends: T010）
+- [x] T028 创建应用 bootstrap 主类与 Dockerfile，装配 9 个能力模块并暴露健康入口 in `platform/strata-app/src/main/java`、`platform/strata-app/Dockerfile`（AC: NFR-12）（Depends: T010, T019）
+- [x] T119 建立 Testcontainers PostgreSQL/Redis 集成测试基线 in `platform/strata-app/src/test/java`（AC: N/A）（NFR: NFR-6, NFR-10）（Depends: T018）
+- [x] T120 在 CI 增加硬编码连接信息与绝对路径扫描 in `.github/workflows/ci.yml`（AC: NFR-9, SC-4）（FR: FR-15, FR-16）（NFR: NFR-3, NFR-9）（Depends: T013）
 
 **Checkpoint**：本地可构建、可跑空测试；CI 可执行密钥扫描、注释语言检查与覆盖率门槛；基础设施 Compose（PostgreSQL/Redis/Flyway）健康；G1/G2 已有独立评审记录。应用 Compose 服务与模型 + 工具冒烟在 M1 的 T123/T124 交付。
 
