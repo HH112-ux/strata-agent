@@ -29,5 +29,30 @@ services:
       retries: 20
     restart: unless-stopped
 
+  app:
+    build:
+      context: .
+      dockerfile: platform/strata-app/Dockerfile
+    environment:
+      STRATA_MODEL_PROVIDER: ${STRATA_MODEL_PROVIDER:-stub}
+      STRATA_DATABASE_URL: jdbc:postgresql://postgres:5432/${STRATA_POSTGRES_DB:-strata}
+      STRATA_DATABASE_USERNAME: ${STRATA_POSTGRES_USER:-strata}
+      STRATA_DATABASE_PASSWORD: ${STRATA_POSTGRES_PASSWORD:-local-placeholder}
+      STRATA_REDIS_HOST: redis
+      STRATA_REDIS_PORT: 6379
+    ports:
+      - "${STRATA_APP_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
 volumes:
   postgres-data:
