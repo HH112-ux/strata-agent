@@ -16,7 +16,8 @@ class DeterministicArbitratorTest {
     catalog.register("e1", "locator:e1", "support for e1");
     var evidence = List.of(new Evidence("e1", "locator:e1", "support for e1"));
     var message =
-        new AgentMessage("m-analyst", "coordinator", "analyst", "inspect", "trace-1", Instant.EPOCH);
+        new AgentMessage(
+            "m-analyst", "coordinator", "analyst", "inspect", "trace-1", Instant.EPOCH);
     var source =
         new RoutingRecord(
             message,
