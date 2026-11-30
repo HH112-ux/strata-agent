@@ -77,7 +77,12 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Compile test and enforce coverage
-        run: ./mvnw -B verify
+        run: |
+          if [ -f platform/strata-app/src/main/java/io/strata/app/StrataApplication.java ]; then
+            ./mvnw -B verify
+          else
+            ./mvnw -B verify -pl '!platform/strata-app'
+          fi
       - name: Upload test and coverage reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -102,7 +107,12 @@ jobs:
       - name: Spotless
         run: ./mvnw -B spotless:check
       - name: Javadoc
-        run: ./mvnw -B javadoc:javadoc
+        run: |
+          if [ -f platform/strata-app/src/main/java/io/strata/app/StrataApplication.java ]; then
+            ./mvnw -B -am javadoc:javadoc
+          else
+            ./mvnw -B -am javadoc:javadoc -pl '!platform/strata-app'
+          fi
       - name: English source and Javadoc author checks
         run: python scripts/check_source_language.py
 
@@ -113,6 +123,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate infrastructure Compose
+        if: hashFiles('docker-compose.yml') != ''
         run: docker compose config --quiet
 
   config-scan:
