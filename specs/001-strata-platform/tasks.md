@@ -69,9 +69,9 @@
 - [x] T021 实现工具注册表（名称/参数/权限/超时声明）in `platform/tool-runtime/src/main/java`（AC: FR-2）（FR: FR-2, FR-3）（Depends: T010）
 - [x] T022 实现受控工具执行器（白名单、超时、拒绝路径）in `platform/tool-runtime/src/main/java`（AC: AC-1.2, AC-1.3）（FR: FR-2, FR-3）（NFR: NFR-3）（Depends: T021）
 - [x] T024 [P] 实现 traceId 透传与结构化日志 in `platform/agent-observability/src/main/java`（AC: AC-1.5）（FR: FR-9）（NFR: NFR-4, NFR-11）（Depends: T010）
-- [ ] T025 生成并校验任务 API OpenAPI 契约（请求、响应、错误码与 traceId 定义）in `contracts/openapi.yaml`（AC: AC-1.1, AC-5.1）（FR: FR-1, FR-2, FR-9）（NFR: NFR-6）（Depends: T020, T024）
-- [ ] T026 实现 LangChain4j 模型接入对照适配，并断言与主线同一请求输出一致 in `platform/framework-adapter/src/main/java`（AC: FR-1）（FR: FR-1）（Depends: T020）
-- [ ] T027 编写 provider 配置缺失与切换测试 in `platform/framework-adapter/src/test/java`（AC: NFR-9）（FR: FR-16）（NFR: NFR-9）（Depends: T019, T020）
+- [x] T025 生成并校验任务 API OpenAPI 契约（请求、响应、错误码与 traceId 定义）in `contracts/openapi.yaml`（AC: AC-1.1, AC-5.1）（FR: FR-1, FR-2, FR-9）（NFR: NFR-6）（Depends: T020, T024）
+- [x] T026 实现 LangChain4j 模型接入对照适配，并断言与主线同一请求输出一致 in `platform/framework-adapter/src/main/java`（AC: FR-1）（FR: FR-1）（Depends: T020）
+- [x] T027 编写 provider 配置缺失与切换测试 in `platform/framework-adapter/src/test/java`（AC: NFR-9）（FR: FR-16）（NFR: NFR-9）（Depends: T019, T020）
 
 ### 测试（先失败，后实现）
 
