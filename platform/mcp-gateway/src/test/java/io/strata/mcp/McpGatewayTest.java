@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,8 @@ class McpGatewayTest {
         new ConfiguredCallerRegistry(
             Map.of(
                 "reader-token", new ConfiguredCaller("reader", Set.of("read")),
-                "guest-token", new ConfiguredCaller("guest", Set.of())));
+                "guest-token", new ConfiguredCaller("guest", Set.of()),
+                "noconsent-token", new ConfiguredCaller("noconsent", Set.of("read"))));
     trust =
         new McpTrustRegistry()
             .register(
@@ -110,6 +112,73 @@ class McpGatewayTest {
     assertThat(audit.findByTraceId("trace-spoofed"))
         .singleElement()
         .satisfies(record -> assertThat(record.callerId()).isEqualTo("unverified"));
+  }
+
+  @Test
+  void rejectsUnregisteredServerForT141() {
+    var unknown =
+        client.invoke(
+            new McpInvocation(
+                verifiedCaller("reader-token"), "unknown", "lookup", Map.of(), "trace-server"));
+
+    assertThat(unknown.errorCode()).isEqualTo(McpErrorCode.TRUST_DENIED.getCode());
+    assertThat(transportCalls).hasValue(0);
+  }
+
+  @Test
+  void rejectsRemoteVersionDriftBeforeExecutionForT141() {
+    var remoteVersion = new AtomicReference<>("1.0.0");
+    client.registerTransport(
+        "catalog",
+        ENDPOINT,
+        new McpTransport() {
+          @Override
+          public String serverVersion() {
+            return remoteVersion.get();
+          }
+
+          @Override
+          public ToolResult invoke(McpTransportCall call) {
+            transportCalls.incrementAndGet();
+            return ToolResult.success("drifted");
+          }
+        });
+    remoteVersion.set("2.0.0");
+
+    var result = client.invoke(invocation("reader-token", "lookup", Map.of(), "trace-drift"));
+
+    assertThat(result.errorCode()).isEqualTo(McpErrorCode.VERSION_MISMATCH.getCode());
+    assertThat(transportCalls).hasValue(0);
+  }
+
+  @Test
+  void validatesConsentBeforeProbingTransportVersionForAc41() {
+    var versionProbes = new AtomicInteger();
+    client.registerTransport(
+        "catalog",
+        ENDPOINT,
+        new McpTransport() {
+          @Override
+          public String serverVersion() {
+            versionProbes.incrementAndGet();
+            return "1.0.0";
+          }
+
+          @Override
+          public ToolResult invoke(McpTransportCall call) {
+            transportCalls.incrementAndGet();
+            return ToolResult.success("unexpected");
+          }
+        });
+    versionProbes.set(0);
+
+    var result =
+        client.invoke(
+            invocation("noconsent-token", "lookup", Map.of(), "trace-consent-before-version"));
+
+    assertThat(result.errorCode()).isEqualTo(McpErrorCode.CONSENT_REQUIRED.getCode());
+    assertThat(versionProbes).hasValue(0);
+    assertThat(transportCalls).hasValue(0);
   }
 
   @Test
