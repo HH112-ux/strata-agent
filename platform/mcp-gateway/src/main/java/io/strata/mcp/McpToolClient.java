@@ -145,6 +145,21 @@ public final class McpToolClient implements AutoCloseable {
           null);
     }
 
+    var trust = trustRegistry.find(invocation.serverName()).orElse(null);
+    if (trust == null) {
+      return finish(
+          invocation,
+          started,
+          "denied",
+          McpInvocationResult.failure(
+              McpErrorCode.TRUST_DENIED.getCode(),
+              "denied",
+              0,
+              "server is not trusted",
+              invocation.traceId()),
+          null);
+    }
+
     var tool = tools.get(new ToolKey(invocation.serverName(), invocation.toolName()));
     if (tool == null || !caller.scopes().containsAll(tool.definition().scopes())) {
       return finish(
@@ -160,6 +175,7 @@ public final class McpToolClient implements AutoCloseable {
           null);
     }
 
+    var definition = tool.definition();
     var transport = transports.get(invocation.serverName());
     if (transport == null) {
       return finish(
@@ -174,6 +190,42 @@ public final class McpToolClient implements AutoCloseable {
               invocation.traceId()),
           null);
     }
+    var trustDecision =
+        trustRegistry.validate(trust, transport.registeredVersion(), definition.scopes(), caller);
+    if (!trustDecision.allowed()) {
+      return finish(
+          invocation,
+          started,
+          "denied",
+          McpInvocationResult.failure(
+              trustDecision.errorCode().getCode(),
+              "denied",
+              0,
+              trustDecision.reason(),
+              invocation.traceId()),
+          null);
+    }
+
+    String attestedVersion;
+    try {
+      attestedVersion = transport.transport().serverVersion();
+    } catch (RuntimeException e) {
+      return finish(
+          invocation,
+          started,
+          "error",
+          McpInvocationResult.failure(
+              McpErrorCode.CALL_FAILED.getCode(),
+              "error",
+              0,
+              "transport version cannot be verified",
+              invocation.traceId()),
+          null);
+    }
+    if (!transport.registeredVersion().equals(attestedVersion)) {
+      return versionMismatch(invocation, started);
+    }
+
     var concurrency = tool.concurrency();
     if (!concurrency.tryAcquire()) {
       return finish(
@@ -198,6 +250,20 @@ public final class McpToolClient implements AutoCloseable {
             "error",
             0,
             "transport execution is not available",
+            invocation.traceId()),
+        null);
+  }
+
+  private McpInvocationResult versionMismatch(McpInvocation invocation, long started) {
+    return finish(
+        invocation,
+        started,
+        "denied",
+        McpInvocationResult.failure(
+            McpErrorCode.VERSION_MISMATCH.getCode(),
+            "denied",
+            0,
+            "server version is not approved",
             invocation.traceId()),
         null);
   }
