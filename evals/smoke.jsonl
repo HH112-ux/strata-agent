@@ -1,0 +1,2 @@
+{"id":"S-001","input":"hello strata","expected_contains":["hello strata"],"tags":["smoke","offline"]}
+{"id":"S-002","input":"summarize the platform","expected_contains":["summarize the platform"],"tags":["smoke","offline"]}
