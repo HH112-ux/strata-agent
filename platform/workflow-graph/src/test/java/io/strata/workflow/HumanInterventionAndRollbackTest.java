@@ -1,57 +1,91 @@
 package io.strata.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class HumanInterventionAndRollbackTest {
 
+  private final WorkflowDefinitionParser parser = new WorkflowDefinitionParser();
+
   @Test
-  void executesTasksAndRecordsBranchEventsForAc31() {
-    var definition = definition(false);
-    var execution =
-        new TaskExecution(
-            Map.of("draft", context -> NodeExecutor.Result.pass(Map.of("ok", true))),
-            new TransitionSelector());
+  void pausesAtHumanNodeAndResumesFromThatNodeForAc32() {
+    var definition = parser.parse(humanDefinition());
+    var finishCalls = new AtomicInteger();
+    var engine =
+        new WorkflowEngine(
+            new InMemoryCheckpointStore(),
+            Map.of(
+                "prepare", context -> NodeExecutor.Result.pass(Map.of("ready", true)),
+                "finish",
+                    context -> {
+                      finishCalls.incrementAndGet();
+                      assertThat(context.state())
+                          .containsEntry("approval", Map.of("approved", true));
+                      return NodeExecutor.Result.pass(Map.of("published", true));
+                    }));
 
-    var result =
-        execution.execute(
-            instance(definition, "draft", 0, Map.of(), List.of()), definition.node("draft"));
+    var paused = engine.start(definition, Map.of());
 
-    assertThat(result.status()).isEqualTo(WorkflowInstance.Status.RUNNING);
-    assertThat(result.nextNodeId()).isEqualTo("inspect");
-    assertThat(result.state()).containsEntry("draft", Map.of("ok", true, "quality_status", "pass"));
-    assertThat(result.executedNodeIds()).containsExactly("draft");
-    assertThat(result.events())
+    assertThat(paused.status()).isEqualTo(WorkflowInstance.Status.PAUSED);
+    assertThat(paused.nextNodeId()).isEqualTo("approval");
+    assertThat(finishCalls).hasValue(0);
+    assertThat(engine.get(paused.instanceId()).status()).isEqualTo(WorkflowInstance.Status.PAUSED);
+
+    var completed = engine.resume(paused.instanceId(), Map.of("approved", true));
+
+    assertThat(completed.status()).isEqualTo(WorkflowInstance.Status.COMPLETED);
+    assertThat(finishCalls).hasValue(1);
+    assertThat(completed.events())
         .extracting(WorkflowInstance.Event::type)
-        .containsExactly("node_executed", "branch_selected");
+        .contains("human_paused", "human_resumed");
   }
 
   @Test
-  void rollsBackWithCorrectionInformationForAc34() {
-    var definition = definition(true);
-    var execution =
-        new TaskExecution(
+  void rollsBackWithCorrectionInformationWhenQualityFailsForAc34() {
+    var definition = parser.parse(rollbackDefinition());
+    var publishCalls = new AtomicInteger();
+    var correctionSeen = new AtomicInteger();
+    var engine =
+        new WorkflowEngine(
+            new InMemoryCheckpointStore(),
             Map.of(
+                "draft",
+                    context ->
+                        NodeExecutor.Result.pass(
+                            Map.of(
+                                "needs_review",
+                                context.correction() == null,
+                                "text",
+                                context.correction() == null ? "initial" : "corrected")),
                 "inspect",
-                context -> NodeExecutor.Result.fail(Map.of("score", 0), "missing evidence")),
-            new TransitionSelector());
-    var initial =
-        instance(
-            definition, "inspect", 1, Map.of("draft", Map.of("text", "initial")), List.of("draft"));
+                    context -> {
+                      if (context.correction() == null) {
+                        return NodeExecutor.Result.fail(Map.of("score", 0), "missing evidence");
+                      }
+                      correctionSeen.incrementAndGet();
+                      assertThat(context.correction().targetNodeId()).isEqualTo("draft");
+                      assertThat(context.correction().reason()).isEqualTo("missing evidence");
+                      assertThat(context.correction().corrections())
+                          .containsEntry("failure_reason", "missing evidence");
+                      return NodeExecutor.Result.pass(Map.of("score", 1));
+                    },
+                "publish",
+                    context -> {
+                      publishCalls.incrementAndGet();
+                      return NodeExecutor.Result.pass(Map.of("published", true));
+                    }));
 
-    var result = execution.execute(initial, definition.node("inspect"));
+    var completed = engine.start(definition, Map.of());
 
-    assertThat(result.status()).isEqualTo(WorkflowInstance.Status.RUNNING);
-    assertThat(result.nextNodeId()).isEqualTo("draft");
-    assertThat(result.state()).doesNotContainKey("draft");
-    assertThat(result.state())
-        .containsEntry(
-            "inspect",
-            Map.of("score", 0, "quality_status", "fail", "failure_reason", "missing evidence"));
-    assertThat(result.corrections())
+    assertThat(completed.status()).isEqualTo(WorkflowInstance.Status.COMPLETED);
+    assertThat(completed.executedNodeIds())
+        .containsExactly("draft", "inspect", "draft", "inspect", "publish");
+    assertThat(completed.corrections())
         .singleElement()
         .satisfies(
             correction -> {
@@ -59,123 +93,216 @@ class HumanInterventionAndRollbackTest {
               assertThat(correction.targetNodeId()).isEqualTo("draft");
               assertThat(correction.reason()).isEqualTo("missing evidence");
             });
-    assertThat(result.events())
-        .extracting(WorkflowInstance.Event::type)
-        .contains("correction_requested");
+    assertThat(completed.state())
+        .containsEntry(
+            "draft", Map.of("needs_review", false, "text", "corrected", "quality_status", "pass"));
+    assertThat(correctionSeen).hasValue(1);
+    assertThat(publishCalls).hasValue(1);
+    assertThat(completed.events()).anyMatch(event -> event.type().equals("correction_requested"));
   }
 
   @Test
-  void failsClosedForInvalidExecutionsForAc34() {
-    var noRollback = definition(false);
-    var noTarget =
-        new TaskExecution(
-            Map.of("draft", context -> NodeExecutor.Result.fail(Map.of(), "bad")),
-            new TransitionSelector());
-    assertThat(
-            noTarget
-                .execute(
-                    instance(noRollback, "draft", 0, Map.of(), List.of()), noRollback.node("draft"))
-                .status())
-        .isEqualTo(WorkflowInstance.Status.FAILED);
-
-    var missing = new TaskExecution(Map.of(), new TransitionSelector());
-    assertThat(
-            missing
-                .execute(
-                    instance(noRollback, "draft", 0, Map.of(), List.of()), noRollback.node("draft"))
-                .events())
-        .anyMatch(event -> event.type().equals("node_failed"));
-
-    var throwing =
-        new TaskExecution(
+  void failsClosedWhenRollbackTargetIsOnAnUnexecutedBranchForAc34() {
+    var definition = parser.parse(unexecutedRollbackTargetDefinition());
+    var targetCalls = new AtomicInteger();
+    var downstreamCalls = new AtomicInteger();
+    var observedTrace = new AtomicReference<String>();
+    var engine =
+        new WorkflowEngine(
+            new InMemoryCheckpointStore(),
             Map.of(
+                "route", context -> NodeExecutor.Result.pass(Map.of("selected", "inspect")),
+                "inspect",
+                    context -> {
+                      observedTrace.set(context.traceId());
+                      return NodeExecutor.Result.fail(Map.of("score", 0), "missing evidence");
+                    },
                 "draft",
-                context -> {
-                  throw new IllegalStateException("boom");
-                }),
-            new TransitionSelector());
-    assertThat(
-            throwing
-                .execute(
-                    instance(noRollback, "draft", 0, Map.of(), List.of()), noRollback.node("draft"))
-                .status())
-        .isEqualTo(WorkflowInstance.Status.FAILED);
+                    context -> {
+                      targetCalls.incrementAndGet();
+                      return NodeExecutor.Result.pass(Map.of("drafted", true));
+                    },
+                "publish",
+                    context -> {
+                      downstreamCalls.incrementAndGet();
+                      return NodeExecutor.Result.pass(Map.of("published", true));
+                    }));
 
-    var nullResult = new TaskExecution(Map.of("draft", context -> null), new TransitionSelector());
-    assertThat(
-            nullResult
-                .execute(
-                    instance(noRollback, "draft", 0, Map.of(), List.of()), noRollback.node("draft"))
-                .status())
-        .isEqualTo(WorkflowInstance.Status.FAILED);
+    var failed = engine.start(definition, Map.of("choice", "inspect"));
+
+    assertThat(targetCalls).hasValue(0);
+    assertThat(downstreamCalls).hasValue(0);
+    assertThat(failed.status()).isEqualTo(WorkflowInstance.Status.FAILED);
+    assertThat(failed.nextNodeId()).isNull();
+    assertThat(failed.traceId()).isEqualTo(observedTrace.get());
+    assertThat(failed.state())
+        .containsEntry("choice", "inspect")
+        .containsEntry("route", Map.of("selected", "inspect", "quality_status", "pass"))
+        .containsEntry(
+            "inspect",
+            Map.of("score", 0, "quality_status", "fail", "failure_reason", "missing evidence"))
+        .doesNotContainKeys("draft", "publish");
+    assertThat(failed.executedNodeIds()).containsExactly("route", "inspect");
+    assertThat(failed.corrections()).isEmpty();
+    assertThat(failed.events())
+        .extracting(WorkflowInstance.Event::type)
+        .containsExactly(
+            "workflow_started",
+            "node_executed",
+            "branch_selected",
+            "node_executed",
+            "invalid_rollback_target");
+    assertThat(failed.events())
+        .filteredOn(event -> event.type().equals("invalid_rollback_target"))
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.nodeId()).isEqualTo("inspect");
+              assertThat(event.details())
+                  .containsEntry("target", "draft")
+                  .containsEntry("reason", "missing evidence");
+            });
   }
 
   @Test
-  void rejectsUnexecutedRollbackTargetsAndUnmatchedBranchesForAc34() {
-    var definition = definition(true);
-    var invalidTarget =
-        new TaskExecution(
-            Map.of("inspect", context -> NodeExecutor.Result.fail(Map.of(), "bad")),
-            new TransitionSelector());
-    var invalid =
-        invalidTarget.execute(
-            instance(definition, "inspect", 0, Map.of(), List.of()), definition.node("inspect"));
-    assertThat(invalid.events())
+  void treatsJsonNullTaskOutputAsEmptyForAc34() {
+    var definition = parser.parse(singleTaskDefinition());
+    var engine =
+        new WorkflowEngine(
+            new InMemoryCheckpointStore(),
+            Map.of("task", context -> NodeExecutor.Result.pass(null)));
+
+    var completed = engine.start(definition, Map.of());
+
+    assertThat(completed.status()).isEqualTo(WorkflowInstance.Status.COMPLETED);
+    assertThat(completed.state()).containsEntry("task", Map.of("quality_status", "pass"));
+  }
+
+  @Test
+  void preservesJsonNullValuesInsideTaskOutputForAc34() {
+    var definition = parser.parse(singleTaskDefinition());
+    var output = new java.util.HashMap<String, Object>();
+    output.put("nullable", null);
+    var engine =
+        new WorkflowEngine(
+            new InMemoryCheckpointStore(),
+            Map.of("task", context -> NodeExecutor.Result.pass(output)));
+
+    var completed = engine.start(definition, Map.of());
+
+    assertThat(completed.status()).isEqualTo(WorkflowInstance.Status.COMPLETED);
+    assertThat((Map<String, Object>) completed.state().get("task"))
+        .containsEntry("nullable", null)
+        .containsEntry("quality_status", "pass");
+  }
+
+  @Test
+  void rejectsFailedQualityResultsWithoutAReasonForAc34() {
+    assertThatThrownBy(() -> NodeExecutor.Result.fail(Map.of(), " "))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("failure_reason");
+  }
+
+  @Test
+  void failsClosedWhenQualityFailureHasNoRollbackTargetForAc34() {
+    var withoutRollback =
+        new WorkflowDefinitionParser()
+            .parse(
+                """
+        {
+          "name": "no-rollback",
+          "start_node": "inspect",
+          "nodes": [{"id": "inspect", "type": "task"}],
+          "edges": []
+        }
+        """);
+    var engine =
+        new WorkflowEngine(
+            new InMemoryCheckpointStore(),
+            Map.of("inspect", context -> NodeExecutor.Result.fail(Map.of(), "quality failed")));
+
+    var failed = engine.start(withoutRollback, Map.of());
+
+    assertThat(failed.status()).isEqualTo(WorkflowInstance.Status.FAILED);
+    assertThat(failed.state())
+        .containsEntry(
+            "inspect", Map.of("quality_status", "fail", "failure_reason", "quality failed"));
+    assertThat(failed.executedNodeIds()).containsExactly("inspect");
+    assertThat(failed.events())
         .extracting(WorkflowInstance.Event::type)
-        .contains("invalid_rollback_target");
-
-    var branchDefinition =
-        new WorkflowDefinition(
-            "branch",
-            "draft",
-            List.of(
-                new WorkflowDefinition.Node("draft", WorkflowDefinition.NodeType.TASK, null, null)),
-            List.of(
-                new WorkflowDefinition.Edge(
-                    "draft", "draft", new WorkflowDefinition.Condition("$.match", true))));
-    var branch =
-        new TaskExecution(
-            Map.of("draft", context -> NodeExecutor.Result.pass(Map.of("match", false))),
-            new TransitionSelector());
-    assertThat(
-            branch
-                .execute(
-                    instance(branchDefinition, "draft", 0, Map.of(), List.of()),
-                    branchDefinition.node("draft"))
-                .events())
-        .anyMatch(event -> event.type().equals("branch_not_matched"));
+        .containsExactly("workflow_started", "node_executed", "quality_failed");
+    assertThat(failed.events())
+        .filteredOn(event -> event.type().equals("node_executed"))
+        .singleElement()
+        .satisfies(event -> assertThat(event.details()).containsEntry("quality_status", "fail"));
   }
 
-  private WorkflowDefinition definition(boolean rollback) {
-    return new WorkflowDefinition(
-        "flow",
-        "draft",
-        List.of(
-            new WorkflowDefinition.Node("draft", WorkflowDefinition.NodeType.TASK, null, null),
-            new WorkflowDefinition.Node(
-                "inspect", WorkflowDefinition.NodeType.TASK, null, rollback ? "draft" : null),
-            new WorkflowDefinition.Node("publish", WorkflowDefinition.NodeType.TASK, null, null)),
-        List.of(
-            new WorkflowDefinition.Edge("draft", "inspect", null),
-            new WorkflowDefinition.Edge("inspect", "publish", null)));
+  private String unexecutedRollbackTargetDefinition() {
+    return """
+        {
+          "name": "unexecuted-rollback-target-flow",
+          "start_node": "route",
+          "nodes": [
+            {"id": "route", "type": "task"},
+            {"id": "inspect", "type": "task", "rollback_target": "draft"},
+            {"id": "draft", "type": "task"},
+            {"id": "publish", "type": "task"}
+          ],
+          "edges": [
+            {"from": "route", "to": "inspect",
+             "condition": {"path": "$.choice", "equals": "inspect"}},
+            {"from": "route", "to": "draft"},
+            {"from": "inspect", "to": "publish"},
+            {"from": "draft", "to": "publish"}
+          ]
+        }
+        """;
   }
 
-  private WorkflowInstance instance(
-      WorkflowDefinition definition,
-      String next,
-      long sequence,
-      Map<String, Object> state,
-      List<String> executed) {
-    return new WorkflowInstance(
-        "instance",
-        "trace",
-        WorkflowInstance.Status.RUNNING,
-        next,
-        sequence,
-        definition,
-        state,
-        executed,
-        List.of(),
-        List.of());
+  private String singleTaskDefinition() {
+    return """
+        {
+          "name": "single-task",
+          "start_node": "task",
+          "nodes": [{"id": "task", "type": "task"}],
+          "edges": []
+        }
+        """;
+  }
+
+  private String humanDefinition() {
+    return """
+        {
+          "name": "human-flow",
+          "start_node": "prepare",
+          "nodes": [
+            {"id": "prepare", "type": "task"},
+            {"id": "approval", "type": "human"},
+            {"id": "finish", "type": "task"}
+          ],
+          "edges": [
+            {"from": "prepare", "to": "approval"},
+            {"from": "approval", "to": "finish"}
+          ]
+        }
+        """;
+  }
+
+  private String rollbackDefinition() {
+    return """
+        {
+          "name": "rollback-flow",
+          "start_node": "draft",
+          "nodes": [
+            {"id": "draft", "type": "task", "rollback_target": "draft"},
+            {"id": "inspect", "type": "task", "rollback_target": "draft"},
+            {"id": "publish", "type": "task"}
+          ],
+          "edges": [
+            {"from": "draft", "to": "inspect"},
+            {"from": "inspect", "to": "publish"}
+          ]
+        }
+        """;
   }
 }
