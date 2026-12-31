@@ -160,19 +160,19 @@
 
 ### 测试
 
-- [ ] T060 [P] [US4] 编写权限拒绝与限流测试（固定 60 秒窗口、配置限额与 Retry-After 秒数）in `platform/mcp-gateway/src/test/java`（AC: AC-4.2, AC-4.3）（FR: FR-8）（NFR: NFR-3）（Depends: T021, T022）
-- [ ] T061 [US4] 编写审计记录测试 in `platform/mcp-gateway/src/test/java`（AC: AC-4.4）（FR: FR-8）（NFR: NFR-4）（Depends: T062）
-- [ ] T067 [US4] 编写资源与网络沙箱越界测试 in `platform/mcp-gateway/src/test/java`（AC: AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062）
-- [ ] T141 编写 MCP 信任登记负例测试（未登记 server、版本漂移、scope 扩大与 consent 缺失）in `platform/mcp-gateway/src/test/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062）
+- [x] T060 [P] [US4] 编写权限拒绝与限流测试（固定 60 秒窗口、配置限额与 Retry-After 秒数）in `platform/mcp-gateway/src/test/java`（AC: AC-4.2, AC-4.3）（FR: FR-8）（NFR: NFR-3）（Depends: T021, T022）
+- [x] T061 [US4] 编写审计记录测试 in `platform/mcp-gateway/src/test/java`（AC: AC-4.4）（FR: FR-8）（NFR: NFR-4）（Depends: T062）
+- [x] T067 [US4] 编写资源与网络沙箱越界测试 in `platform/mcp-gateway/src/test/java`（AC: AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062）
+- [x] T141 编写 MCP 信任登记负例测试（未登记 server、版本漂移、scope 扩大与 consent 缺失）in `platform/mcp-gateway/src/test/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062）
 
 ### 实现
 
-- [ ] T062 [US4] 实现 MCP 工具注册与调用客户端 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1）（FR: FR-8）（Depends: T021）
-- [ ] T063 [US4] 实现配置化调用方身份与 scope 校验 in `platform/mcp-gateway/src/main/java`（AC: AC-4.2）（FR: FR-8）（NFR: NFR-3）（Depends: T060）
-- [ ] T064 [US4] 实现固定 60 秒窗口限流器（配置限额与 Retry-After 秒数）in `platform/mcp-gateway/src/main/java`（AC: AC-4.3）（FR: FR-8）（Depends: T060）
-- [ ] T065 [US4] 实现审计记录 in `platform/mcp-gateway/src/main/java`（AC: AC-4.4）（FR: FR-8）（NFR: NFR-4）（Depends: T061）
-- [ ] T066 [US4] 实现调用沙箱隔离 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062, T067）
-- [ ] T134 实现 MCP 信任登记与版本/scope 校验 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T141）
+- [x] T062 [US4] 实现 MCP 工具注册与调用客户端 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1）（FR: FR-8）（Depends: T021）
+- [x] T063 [US4] 实现配置化调用方身份与 scope 校验 in `platform/mcp-gateway/src/main/java`（AC: AC-4.2）（FR: FR-8）（NFR: NFR-3）（Depends: T060）
+- [x] T064 [US4] 实现固定 60 秒窗口限流器（配置限额与 Retry-After 秒数）in `platform/mcp-gateway/src/main/java`（AC: AC-4.3）（FR: FR-8）（Depends: T060）
+- [x] T065 [US4] 实现审计记录 in `platform/mcp-gateway/src/main/java`（AC: AC-4.4）（FR: FR-8）（NFR: NFR-4）（Depends: T061）
+- [x] T066 [US4] 实现调用沙箱隔离 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062, T067）
+- [x] T134 实现 MCP 信任登记与版本/scope 校验 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T141）
 
 **Checkpoint**：审计字段齐全；无权限调用不泄露工具是否存在；沙箱越界被拒绝且可审计。
 
@@ -257,7 +257,7 @@
 
 - [x] T110 实现并验证 E01 Provider 切换示例 in `examples/provider-switch`（AC: AC-1.1, AC-1.4）（FR: FR-1）（NFR: NFR-9）（Depends: T020, T026, T035）
 - [x] T111 实现并验证 E02 Function Calling 示例 in `examples/function-calling`（AC: AC-1.1, AC-1.2, AC-1.3）（FR: FR-2, FR-3）（Depends: T022, T025, T035）
-- [ ] T112 实现并验证 E03 MCP 网关示例 in `examples/mcp-gateway`（AC: AC-4.1, AC-4.2, AC-4.3, AC-4.4, AC-4.5）（FR: FR-8）（Depends: T062, T063, T064, T065, T066, T067, T035, T134, T141）
+- [x] T112 实现并验证 E03 MCP 网关示例 in `examples/mcp-gateway`（AC: AC-4.1, AC-4.2, AC-4.3, AC-4.4, AC-4.5）（FR: FR-8）（Depends: T062, T063, T064, T065, T066, T067, T035, T134, T141）
 - [x] T113 实现并验证 E04 单 Agent 任务闭环示例 in `examples/single-agent-loop`（AC: AC-2.1）（FR: FR-4）（Depends: T032, T034, T035）
 - [ ] T114 实现并验证 E05 多 Agent 共识示例 in `examples/multi-agent-consensus`（AC: AC-2.2, AC-2.3, AC-2.4）（FR: FR-5）（Depends: T042, T043, T044, T035, T133, T140）
 - [ ] T115 实现并验证 E06 可恢复工作流示例 in `examples/recoverable-workflow`（AC: AC-3.1, AC-3.2, AC-3.3, AC-3.4）（FR: FR-6, FR-7）（Depends: T053, T054, T055, T056, T035）

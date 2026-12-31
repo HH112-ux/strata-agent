@@ -15,6 +15,10 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -49,7 +53,9 @@ class McpGatewayTest {
                 "reader-token", new ConfiguredCaller("reader", Set.of("read")),
                 "guest-token", new ConfiguredCaller("guest", Set.of()),
                 "noconsent-token", new ConfiguredCaller("noconsent", Set.of("read")),
-                "sandbox-token", new ConfiguredCaller("sandbox", Set.of("read"))));
+                "limited-token", new ConfiguredCaller("limited", Set.of("read")),
+                "sandbox-token", new ConfiguredCaller("sandbox", Set.of("read")),
+                "after-token", new ConfiguredCaller("after", Set.of("read"))));
     trust =
         new McpTrustRegistry()
             .register(
@@ -59,7 +65,9 @@ class McpGatewayTest {
                     Set.of("read"),
                     Map.of(
                         "reader", Set.of("read"),
-                        "sandbox", Set.of("read"))));
+                        "limited", Set.of("read"),
+                        "sandbox", Set.of("read"),
+                        "after", Set.of("read"))));
     sandbox = new McpSandbox();
     sandbox.registerPolicy(new McpSandboxPolicy("catalog", Set.of(ENDPOINT), Set.of(root)));
     client =
@@ -91,6 +99,50 @@ class McpGatewayTest {
     assertThat(result.status()).isEqualTo("ok");
     assertThat(result.traceId()).isEqualTo("trace-ok");
     assertThat(transportCalls).hasValue(1);
+  }
+
+  @Test
+  void deniesCallerWithoutScopeAndAuditsForAc42() {
+    var result = client.invoke(invocation("guest-token", "lookup", Map.of(), "trace-denied"));
+
+    assertThat(result.success()).isFalse();
+    assertThat(result.errorCode()).isEqualTo(McpErrorCode.PERMISSION_DENIED.getCode());
+    assertThat(result.status()).isEqualTo("denied");
+    assertThat(transportCalls).hasValue(0);
+    assertThat(audit.findByTraceId("trace-denied"))
+        .singleElement()
+        .satisfies(
+            record -> {
+              assertThat(record.callerId()).isEqualTo("guest");
+              assertThat(record.toolName()).isEqualTo("lookup");
+              assertThat(record.status()).isEqualTo("denied");
+            });
+  }
+
+  @Test
+  void rejectsUnknownAndSpoofedCallerCredentialsForAc42() {
+    assertThat(callers.authenticate("unknown-token")).isEmpty();
+    assertThat(callers.authenticate("reader")).isEmpty();
+    assertThat(transportCalls).hasValue(0);
+  }
+
+  @Test
+  void rejectsEveryRequestAboveFixedWindowLimitForAc43() {
+    assertThat(client.invoke(invocation("limited-token", "lookup", Map.of(), "trace-1")).success())
+        .isTrue();
+    assertThat(client.invoke(invocation("limited-token", "lookup", Map.of(), "trace-2")).success())
+        .isTrue();
+
+    var third = client.invoke(invocation("limited-token", "lookup", Map.of(), "trace-3"));
+    var fourth = client.invoke(invocation("limited-token", "lookup", Map.of(), "trace-4"));
+
+    assertThat(third.errorCode()).isEqualTo(McpErrorCode.RATE_LIMITED.getCode());
+    assertThat(third.retryAfterSeconds()).isBetween(1L, 60L);
+    assertThat(fourth.errorCode()).isEqualTo(McpErrorCode.RATE_LIMITED.getCode());
+    assertThat(transportCalls).hasValue(2);
+    clock.advanceSeconds(60);
+    assertThat(client.invoke(invocation("limited-token", "lookup", Map.of(), "trace-5")).success())
+        .isTrue();
   }
 
   @Test
@@ -221,45 +273,229 @@ class McpGatewayTest {
   }
 
   @Test
-  void deniesCallerWithoutScopeAndAuditsForAc42() {
-    var result = client.invoke(invocation("guest-token", "lookup", Map.of(), "trace-denied"));
+  void appliesReducedConcurrencyLimitWhenToolIsReplacedForT066() throws Exception {
+    var started = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    var calls = new AtomicInteger();
+    client.registerTool(
+        "catalog",
+        new ToolDefinition(
+            "lookup",
+            "lookup tool",
+            Map.of("type", "object"),
+            Set.of("read"),
+            java.time.Duration.ofSeconds(5),
+            1024,
+            2));
+    client.registerTransport(
+        "catalog",
+        ENDPOINT,
+        transport(
+            "1.0.0",
+            call -> {
+              if (calls.incrementAndGet() == 1) {
+                started.countDown();
+                try {
+                  release.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                  Thread.currentThread().interrupt();
+                }
+              }
+              return ToolResult.success("catalog-result");
+            }));
+    var pool = Executors.newSingleThreadExecutor();
 
-    assertThat(result.success()).isFalse();
-    assertThat(result.errorCode()).isEqualTo(McpErrorCode.PERMISSION_DENIED.getCode());
-    assertThat(result.status()).isEqualTo("denied");
-    assertThat(transportCalls).hasValue(0);
-    assertThat(audit.findByTraceId("trace-denied"))
-        .singleElement()
-        .satisfies(
-            record -> {
-              assertThat(record.callerId()).isEqualTo("guest");
-              assertThat(record.toolName()).isEqualTo("lookup");
-              assertThat(record.status()).isEqualTo("denied");
-            });
+    try {
+      var first =
+          pool.submit(
+              () -> client.invoke(invocation("reader-token", "lookup", Map.of(), "trace-first")));
+      assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
+      client.registerTool(
+          "catalog",
+          new ToolDefinition(
+              "lookup",
+              "lookup tool",
+              Map.of("type", "object"),
+              Set.of("read"),
+              java.time.Duration.ofSeconds(5),
+              1024,
+              1));
+
+      var second =
+          client.invoke(invocation("reader-token", "lookup", Map.of(), "trace-after-replace"));
+
+      assertThat(second.errorCode()).isEqualTo(McpErrorCode.SANDBOX_VIOLATION.getCode());
+      assertThat(calls).hasValue(1);
+      release.countDown();
+      assertThat(first.get(1, TimeUnit.SECONDS).success()).isTrue();
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
   }
 
   @Test
-  void rejectsUnknownAndSpoofedCallerCredentialsForAc42() {
-    assertThat(callers.authenticate("unknown-token")).isEmpty();
-    assertThat(callers.authenticate("reader")).isEmpty();
-    assertThat(transportCalls).hasValue(0);
+  void isolatesConcurrencyLimitsPerServerForT066() throws Exception {
+    var secondEndpoint = URI.create("https://second.example.test/tools");
+    trust.register(
+        new McpServerTrust(
+            "catalog-two", "1.0.0", Set.of("read"), Map.of("reader", Set.of("read"))));
+    sandbox.registerPolicy(
+        new McpSandboxPolicy("catalog-two", Set.of(secondEndpoint), Set.of(root)));
+    client.registerTransport(
+        "catalog-two", secondEndpoint, transport("1.0.0", call -> ToolResult.success("second")));
+    client.registerTool("catalog-two", definition("lookup", Set.of("read"), 1024));
+    var started = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    client.registerTransport(
+        "catalog",
+        ENDPOINT,
+        transport(
+            "1.0.0",
+            call -> {
+              started.countDown();
+              try {
+                release.await(2, TimeUnit.SECONDS);
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+              return ToolResult.success("first");
+            }));
+    var pool = Executors.newSingleThreadExecutor();
+
+    try {
+      Future<McpInvocationResult> first =
+          pool.submit(
+              () -> client.invoke(invocation("reader-token", "lookup", Map.of(), "trace-first")));
+      assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
+
+      var second =
+          client.invoke(
+              new McpInvocation(
+                  verifiedCaller("reader-token"),
+                  "catalog-two",
+                  "lookup",
+                  Map.of(),
+                  "trace-second"));
+
+      assertThat(second.success()).isTrue();
+      assertThat(second.output()).isEqualTo("second");
+      release.countDown();
+      assertThat(first.get(1, TimeUnit.SECONDS).success()).isTrue();
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
   }
 
   @Test
-  void rejectsPrincipalIssuedByAnotherAuthenticatorForAc42() {
-    var otherAuthenticator =
-        new ConfiguredCallerRegistry(
-            Map.of("other-token", new ConfiguredCaller("reader", Set.of("read"))));
-    var spoofed = otherAuthenticator.authenticate("other-token").orElseThrow();
+  void interruptsTimedOutTransportForT066() throws Exception {
+    var started = new CountDownLatch(1);
+    var interrupted = new CountDownLatch(1);
+    client.registerTool(
+        "catalog",
+        new ToolDefinition(
+            "slow",
+            "slow tool",
+            Map.of("type", "object"),
+            Set.of("read"),
+            java.time.Duration.ofMillis(50),
+            1024,
+            1));
+    client.registerTransport(
+        "catalog",
+        ENDPOINT,
+        transport(
+            "1.0.0",
+            call -> {
+              started.countDown();
+              try {
+                Thread.sleep(5000);
+              } catch (InterruptedException e) {
+                interrupted.countDown();
+                Thread.currentThread().interrupt();
+              }
+              return ToolResult.success("late");
+            }));
 
-    var result =
-        client.invoke(new McpInvocation(spoofed, "catalog", "lookup", Map.of(), "trace-spoofed"));
+    var result = client.invoke(invocation("reader-token", "slow", Map.of(), "trace-timeout"));
 
-    assertThat(result.errorCode()).isEqualTo(McpErrorCode.PERMISSION_DENIED.getCode());
-    assertThat(transportCalls).hasValue(0);
-    assertThat(audit.findByTraceId("trace-spoofed"))
-        .singleElement()
-        .satisfies(record -> assertThat(record.callerId()).isEqualTo("unverified"));
+    assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
+    assertThat(result.errorCode()).isEqualTo(McpErrorCode.TIMEOUT.getCode());
+    assertThat(interrupted.await(1, TimeUnit.SECONDS)).isTrue();
+  }
+
+  @Test
+  void holdsConcurrencyPermitUntilInterruptIgnoringTransportCompletesForT066() throws Exception {
+    var started = new CountDownLatch(1);
+    var interrupted = new CountDownLatch(1);
+    var finished = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+
+    try (var strictClient =
+        new McpToolClient(callers, trust, new FixedWindowRateLimiter(1000), audit, sandbox, 1)) {
+      strictClient.registerTool(
+          "catalog",
+          new ToolDefinition(
+              "slow",
+              "slow tool",
+              Map.of("type", "object"),
+              Set.of("read"),
+              java.time.Duration.ofMillis(50),
+              1024,
+              1));
+      strictClient.registerTransport(
+          "catalog",
+          ENDPOINT,
+          transport(
+              "1.0.0",
+              call -> {
+                started.countDown();
+                try {
+                  while (true) {
+                    try {
+                      release.await();
+                      break;
+                    } catch (InterruptedException e) {
+                      interrupted.countDown();
+                    }
+                  }
+                } finally {
+                  finished.countDown();
+                }
+                return ToolResult.success("finished");
+              }));
+
+      var timedOut =
+          strictClient.invoke(invocation("reader-token", "slow", Map.of(), "trace-hold-timeout"));
+
+      assertThat(timedOut.errorCode()).isEqualTo(McpErrorCode.TIMEOUT.getCode());
+      assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
+      assertThat(interrupted.await(1, TimeUnit.SECONDS)).isTrue();
+
+      var stillRunning =
+          strictClient.invoke(invocation("reader-token", "slow", Map.of(), "trace-hold-denied"));
+      assertThat(stillRunning.errorCode()).isEqualTo(McpErrorCode.SANDBOX_VIOLATION.getCode());
+      assertThat(stillRunning.status()).isEqualTo("sandbox_denied");
+
+      release.countDown();
+      assertThat(finished.await(1, TimeUnit.SECONDS)).isTrue();
+
+      McpInvocationResult recovered = null;
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+      while (System.nanoTime() < deadline) {
+        recovered =
+            strictClient.invoke(invocation("after-token", "slow", Map.of(), "trace-hold-after"));
+        if (recovered.success()) {
+          break;
+        }
+        Thread.sleep(10);
+      }
+      assertThat(recovered).isNotNull();
+      assertThat(recovered.success()).isTrue();
+    } finally {
+      release.countDown();
+    }
   }
 
   @Test
@@ -300,6 +536,16 @@ class McpGatewayTest {
   }
 
   @Test
+  void rejectsTransportRegistrationWhenAttestedVersionDiffersForT141() {
+    assertThatThrownBy(
+            () ->
+                client.registerTransport(
+                    "catalog", ENDPOINT, transport("2.0.0", call -> ToolResult.success("drifted"))))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("version");
+  }
+
+  @Test
   void validatesConsentBeforeProbingTransportVersionForAc41() {
     var versionProbes = new AtomicInteger();
     client.registerTransport(
@@ -330,13 +576,20 @@ class McpGatewayTest {
   }
 
   @Test
-  void rejectsTransportRegistrationWhenAttestedVersionDiffersForT141() {
-    assertThatThrownBy(
-            () ->
-                client.registerTransport(
-                    "catalog", ENDPOINT, transport("2.0.0", call -> ToolResult.success("drifted"))))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("version");
+  void rejectsPrincipalIssuedByAnotherAuthenticatorForAc42() {
+    var otherAuthenticator =
+        new ConfiguredCallerRegistry(
+            Map.of("other-token", new ConfiguredCaller("reader", Set.of("read"))));
+    var spoofed = otherAuthenticator.authenticate("other-token").orElseThrow();
+
+    var result =
+        client.invoke(new McpInvocation(spoofed, "catalog", "lookup", Map.of(), "trace-spoofed"));
+
+    assertThat(result.errorCode()).isEqualTo(McpErrorCode.PERMISSION_DENIED.getCode());
+    assertThat(transportCalls).hasValue(0);
+    assertThat(audit.findByTraceId("trace-spoofed"))
+        .singleElement()
+        .satisfies(record -> assertThat(record.callerId()).isEqualTo("unverified"));
   }
 
   private static ToolDefinition definition(String name, Set<String> scopes, long maxOutputBytes) {
