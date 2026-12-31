@@ -5,10 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,31 +39,45 @@ class JdbcCheckpointStoreIntegrationTest {
             getClass().getResourceAsStream("/db/migration/V2__workflow_checkpoint.sql")) {
       assertThat(migration).isNotNull();
       statement.execute("DROP TABLE IF EXISTS workflow_checkpoint");
+      statement.execute("DROP TABLE IF EXISTS workflow_test_effect");
       statement.execute(new String(migration.readAllBytes(), StandardCharsets.UTF_8));
+      statement.execute("CREATE TABLE workflow_test_effect (idempotency_key TEXT PRIMARY KEY)");
     }
   }
 
   @Test
-  void persistsNullOutputValuesAndRejectsDuplicateSequencesForAc33() {
-    var store = new JdbcCheckpointStore(dataSource);
-    var definition = new WorkflowDefinitionParser().parse(singleTaskDefinition());
-    var output = new java.util.HashMap<String, Object>();
-    output.put("nullable", null);
-    var engine =
-        new WorkflowEngine(store, Map.of("task", context -> NodeExecutor.Result.pass(output)));
+  void processRestartRecoversPostgresCheckpointWithoutRepeatingSideEffectsForAc33()
+      throws Exception {
+    var interruptedProcess = runProcess("interrupt", null);
 
-    var completed = engine.start(definition, Map.of());
-    var restored = new JdbcCheckpointStore(dataSource).latest(completed.instanceId()).orElseThrow();
+    assertThat(interruptedProcess.exitCode()).isEqualTo(1);
+    var instanceId =
+        interruptedProcess
+            .output()
+            .lines()
+            .filter(line -> line.startsWith("INSTANCE_ID="))
+            .map(line -> line.substring("INSTANCE_ID=".length()))
+            .findFirst()
+            .orElseThrow();
+    var restartedStore = new JdbcCheckpointStore(dataSource);
+    var interrupted = restartedStore.latest(instanceId).orElseThrow();
+    assertThat(interrupted.status()).isEqualTo(WorkflowInstance.Status.RUNNING);
+    assertThat(interrupted.nextNodeId()).isEqualTo("second");
+    assertThat(effectCount()).isEqualTo(2);
 
-    assertThat((Map<String, Object>) restored.state().get("task"))
-        .containsEntry("nullable", null)
-        .containsEntry("quality_status", "pass");
-    assertThat(store.history(completed.instanceId()))
+    var recoveredProcess = runProcess("recover", instanceId);
+
+    assertThat(recoveredProcess.exitCode()).isZero();
+    assertThat(recoveredProcess.output()).contains("STATUS=COMPLETED");
+    assertThat(effectCount()).isEqualTo(2);
+    var completed = restartedStore.latest(instanceId).orElseThrow();
+    assertThat(completed.status()).isEqualTo(WorkflowInstance.Status.COMPLETED);
+    assertThat(completed.traceId()).isEqualTo(interrupted.traceId());
+    assertThat(completed.state())
+        .containsEntry("second", Map.of("recovered", true, "quality_status", "pass"));
+    assertThat(restartedStore.history(instanceId))
         .extracting(WorkflowInstance::sequence)
         .isSorted();
-    assertThatThrownBy(() -> store.save(completed))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("sequence");
   }
 
   @Test
@@ -118,27 +135,85 @@ class JdbcCheckpointStoreIntegrationTest {
   }
 
   @Test
-  void supportsStandaloneConnectionsForAc33() {
-    var store =
-        new JdbcCheckpointStore(
-            POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+  void persistsNullOutputValuesAndRejectsDuplicateSequencesForAc33() {
+    var store = new JdbcCheckpointStore(dataSource);
     var definition = new WorkflowDefinitionParser().parse(singleTaskDefinition());
-    var instance =
-        new WorkflowInstance(
-            "standalone",
-            "trace",
-            WorkflowInstance.Status.RUNNING,
-            "task",
-            0,
-            definition,
-            Map.of(),
-            List.of(),
-            List.of(),
-            List.of());
+    var output = new java.util.HashMap<String, Object>();
+    output.put("nullable", null);
+    var engine =
+        new WorkflowEngine(store, Map.of("task", context -> NodeExecutor.Result.pass(output)));
 
-    store.save(instance);
+    var completed = engine.start(definition, Map.of());
+    var restored = new JdbcCheckpointStore(dataSource).latest(completed.instanceId()).orElseThrow();
 
-    assertThat(store.latest(instance.instanceId())).contains(instance);
+    assertThat((Map<String, Object>) restored.state().get("task"))
+        .containsEntry("nullable", null)
+        .containsEntry("quality_status", "pass");
+    assertThatThrownBy(() -> store.save(completed))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("sequence");
+  }
+
+  @Test
+  void childProcessReceivesJdbcCredentialsOnlyThroughEnvironmentForAc33() {
+    var interrupt = processBuilder("interrupt", null);
+    var recover = processBuilder("recover", "instance-123");
+    var classPath =
+        System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+    var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+
+    assertThat(interrupt.command().size()).isEqualTo(5);
+    assertThat(interrupt.command().subList(0, 4))
+        .containsExactly(java, "-cp", classPath, CheckpointRestartProcess.class.getName());
+    assertThat(interrupt.command().get(4)).isEqualTo("interrupt");
+    assertThat(recover.command().size()).isEqualTo(6);
+    assertThat(recover.command().subList(0, 4))
+        .containsExactly(java, "-cp", classPath, CheckpointRestartProcess.class.getName());
+    assertThat(recover.command().subList(4, 6)).containsExactly("recover", "instance-123");
+    for (var builder : List.of(interrupt, recover)) {
+      assertThat(builder.environment())
+          .containsEntry(CheckpointRestartProcess.JDBC_URL_ENV, POSTGRES.getJdbcUrl())
+          .containsEntry(CheckpointRestartProcess.JDBC_USERNAME_ENV, POSTGRES.getUsername())
+          .containsEntry(CheckpointRestartProcess.JDBC_PASSWORD_ENV, POSTGRES.getPassword());
+    }
+  }
+
+  private ProcessResult runProcess(String mode, String instanceId) throws Exception {
+    var process = processBuilder(mode, instanceId).start();
+    if (!process.waitFor(30, TimeUnit.SECONDS)) {
+      process.destroyForcibly();
+      throw new AssertionError("Timed out waiting for workflow restart process");
+    }
+    var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    return new ProcessResult(process.exitValue(), output);
+  }
+
+  private static ProcessBuilder processBuilder(String mode, String instanceId) {
+    var classPath =
+        System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+    var command = new ArrayList<String>();
+    command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+    command.add("-cp");
+    command.add(classPath);
+    command.add(CheckpointRestartProcess.class.getName());
+    command.add(mode);
+    if (instanceId != null) {
+      command.add(instanceId);
+    }
+    var builder = new ProcessBuilder(command).redirectErrorStream(true);
+    builder.environment().put(CheckpointRestartProcess.JDBC_URL_ENV, POSTGRES.getJdbcUrl());
+    builder.environment().put(CheckpointRestartProcess.JDBC_USERNAME_ENV, POSTGRES.getUsername());
+    builder.environment().put(CheckpointRestartProcess.JDBC_PASSWORD_ENV, POSTGRES.getPassword());
+    return builder;
+  }
+
+  private int effectCount() throws Exception {
+    try (Connection connection = dataSource.getConnection();
+        var statement = connection.createStatement();
+        var rows = statement.executeQuery("SELECT COUNT(*) FROM workflow_test_effect")) {
+      rows.next();
+      return rows.getInt(1);
+    }
   }
 
   private DataSource dataSource() {
@@ -159,4 +234,6 @@ class JdbcCheckpointStoreIntegrationTest {
         }
         """;
   }
+
+  private record ProcessResult(int exitCode, String output) {}
 }
