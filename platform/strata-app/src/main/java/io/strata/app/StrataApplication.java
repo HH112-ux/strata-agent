@@ -8,7 +8,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  *
  * @author Caspian
  */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = "io.strata")
 public class StrataApplication {
 
   /**
