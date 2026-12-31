@@ -69,9 +69,9 @@
 - [x] T021 实现工具注册表（名称/参数/权限/超时声明）in `platform/tool-runtime/src/main/java`（AC: FR-2）（FR: FR-2, FR-3）（Depends: T010）
 - [x] T022 实现受控工具执行器（白名单、超时、拒绝路径）in `platform/tool-runtime/src/main/java`（AC: AC-1.2, AC-1.3）（FR: FR-2, FR-3）（NFR: NFR-3）（Depends: T021）
 - [x] T024 [P] 实现 traceId 透传与结构化日志 in `platform/agent-observability/src/main/java`（AC: AC-1.5）（FR: FR-9）（NFR: NFR-4, NFR-11）（Depends: T010）
-- [ ] T025 生成并校验任务 API OpenAPI 契约（请求、响应、错误码与 traceId 定义）in `contracts/openapi.yaml`（AC: AC-1.1, AC-5.1）（FR: FR-1, FR-2, FR-9）（NFR: NFR-6）（Depends: T020, T024）
-- [ ] T026 实现 LangChain4j 模型接入对照适配，并断言与主线同一请求输出一致 in `platform/framework-adapter/src/main/java`（AC: FR-1）（FR: FR-1）（Depends: T020）
-- [ ] T027 编写 provider 配置缺失与切换测试 in `platform/framework-adapter/src/test/java`（AC: NFR-9）（FR: FR-16）（NFR: NFR-9）（Depends: T019, T020）
+- [x] T025 生成并校验任务 API OpenAPI 契约（请求、响应、错误码与 traceId 定义）in `contracts/openapi.yaml`（AC: AC-1.1, AC-5.1）（FR: FR-1, FR-2, FR-9）（NFR: NFR-6）（Depends: T020, T024）
+- [x] T026 实现 LangChain4j 模型接入对照适配，并断言与主线同一请求输出一致 in `platform/framework-adapter/src/main/java`（AC: FR-1）（FR: FR-1）（Depends: T020）
+- [x] T027 编写 provider 配置缺失与切换测试 in `platform/framework-adapter/src/test/java`（AC: NFR-9）（FR: FR-16）（NFR: NFR-9）（Depends: T019, T020）
 
 ### 测试（先失败，后实现）
 
@@ -93,23 +93,23 @@
 
 ### 测试（先失败，后实现）
 
-- [ ] T030 [P] [US2] 编写单 Agent 任务循环测试 in `platform/agent-core/src/test/java`（AC: AC-2.1）（FR: FR-4）（Depends: T025）
-- [ ] T031 [US2] 编写工具失败回填、步数上限、预算熔断与有限重试测试（仅只读/幂等且备选 Agent 可用时重试一次，否则待人工）in `platform/agent-core/src/test/java`（AC: AC-1.3, AC-2.4）（FR: FR-4）（NFR: NFR-2）（Depends: T022）
-- [ ] T036 [US2] 建立最小冒烟评测集与确定性运行脚本 in `evals/smoke.jsonl`（AC: AC-1.1, AC-2.1）（FR: FR-11, FR-17）（NFR: NFR-6）（Depends: T030, T032）
+- [x] T030 [P] [US2] 编写单 Agent 任务循环测试 in `platform/agent-core/src/test/java`（AC: AC-2.1）（FR: FR-4）（Depends: T025）
+- [x] T031 [US2] 编写工具失败回填、步数上限、预算熔断与有限重试测试（仅只读/幂等且备选 Agent 可用时重试一次，否则待人工）in `platform/agent-core/src/test/java`（AC: AC-1.3, AC-2.4）（FR: FR-4）（NFR: NFR-2）（Depends: T022）
+- [x] T036 [US2] 建立最小冒烟评测集与确定性运行脚本 in `evals/smoke.jsonl`（AC: AC-1.1, AC-2.1）（FR: FR-11, FR-17）（NFR: NFR-6）（Depends: T030, T032）
 - [x] T139 编写日志与 trace 脱敏测试（密钥、完整提示词与个人敏感字段不得落原文）in `platform/agent-observability/src/test/java`（AC: AC-1.5, AC-5.1）（FR: FR-9）（NFR: NFR-3, NFR-4, NFR-11）（Depends: T024）
 
 ### 实现
 
-- [ ] T032 [US2] 实现任务循环与终止判定 in `platform/agent-core/src/main/java`（AC: AC-2.1）（FR: FR-4）（Depends: T030, T021, T022）
-- [ ] T135 实现最小任务预算熔断（按任务配置 token/成本上限，超限即终止并返回终止原因与已用成本）in `platform/agent-core/src/main/java`（AC: AC-2.4）（NFR: NFR-2）（Depends: T032）
-- [ ] T029 [US1] 实现任务提交、查询与 trace 查询 HTTP API，并校验与 OpenAPI 契约一致 in `platform/agent-core/src/main/java`（AC: AC-1.1, AC-5.1）（FR: FR-9）（Depends: T025, T032, T034）
-- [ ] T033 [US2] 实现短期上下文与超长裁剪 in `platform/agent-core/src/main/java`（AC: AC-2.1）（FR: FR-4）（Depends: T032）
-- [ ] T034 [US2] 实现工具选择与失败回填 in `platform/agent-core/src/main/java`（AC: AC-1.3, AC-2.4）（FR: FR-4）（NFR: NFR-2）（Depends: T031, T032）
+- [x] T032 [US2] 实现任务循环与终止判定 in `platform/agent-core/src/main/java`（AC: AC-2.1）（FR: FR-4）（Depends: T030, T021, T022）
+- [x] T135 实现最小任务预算熔断（按任务配置 token/成本上限，超限即终止并返回终止原因与已用成本）in `platform/agent-core/src/main/java`（AC: AC-2.4）（NFR: NFR-2）（Depends: T032）
+- [x] T029 [US1] 实现任务提交、查询与 trace 查询 HTTP API，并校验与 OpenAPI 契约一致 in `platform/agent-core/src/main/java`（AC: AC-1.1, AC-5.1）（FR: FR-9）（Depends: T025, T032, T034）
+- [x] T033 [US2] 实现短期上下文与超长裁剪 in `platform/agent-core/src/main/java`（AC: AC-2.1）（FR: FR-4）（Depends: T032）
+- [x] T034 [US2] 实现工具选择与失败回填 in `platform/agent-core/src/main/java`（AC: AC-1.3, AC-2.4）（FR: FR-4）（NFR: NFR-2）（Depends: T031, T032）
 - [ ] T123 在基础设施 Compose 中增加应用服务与健康检查 in `docker-compose.yml`（AC: NFR-12）（NFR: NFR-12）（Depends: T018, T028）
-- [ ] T125 实现模型 + 工具与任务 API 契约的闭环集成测试 in `platform/agent-core/src/test/java`（AC: AC-1.1, AC-5.1）（FR: FR-1, FR-2, FR-9）（NFR: NFR-6, NFR-12）（Depends: T029, T034）
+- [x] T125 实现模型 + 工具与任务 API 契约的闭环集成测试 in `platform/agent-core/src/test/java`（AC: AC-1.1, AC-5.1）（FR: FR-1, FR-2, FR-9）（NFR: NFR-6, NFR-12）（Depends: T029, T034）
 - [ ] T124 编写一键冒烟脚本并验证模型调用 + 工具调用链路 in `scripts/smoke.sh`（AC: AC-1.1, NFR-12）（FR: FR-17）（NFR: NFR-6, NFR-12）（Depends: T029, T034, T125）
 - [x] T132 实现日志与 trace 脱敏 in `platform/agent-observability/src/main/java`（AC: AC-1.5, AC-5.1）（FR: FR-9）（NFR: NFR-3, NFR-4, NFR-11）（Depends: T139）
-- [ ] T035 建立 9 个示例模块目录骨架与统一运行入口 in `examples/pom.xml`（AC: FR-14）（FR: FR-14）（Depends: T007, T010）
+- [x] T035 建立 9 个示例模块目录骨架与统一运行入口 in `examples/pom.xml`（AC: FR-14）（FR: FR-14）（Depends: T007, T010）
 
 **Checkpoint**：单 Agent 可独立演示，冒烟评测通过，测试全绿；示例模块骨架可运行空实现。
 
@@ -140,16 +140,16 @@
 
 ### 测试
 
-- [ ] T050 [P] [US3] 编写定义解析与条件分支测试 in `platform/workflow-graph/src/test/java`（AC: AC-3.1）（FR: FR-6）（Depends: T032）
-- [ ] T051 [US3] 编写检查点恢复幂等测试 in `platform/workflow-graph/src/test/java`（AC: AC-3.3）（FR: FR-7）（Depends: T032）
-- [ ] T052 [US3] 编写人工介入与修正回退测试（含 quality_status/failure_reason 与 fail 回退断言）in `platform/workflow-graph/src/test/java`（AC: AC-3.2, AC-3.4）（FR: FR-6）（Depends: T032）
+- [x] T050 [P] [US3] 编写定义解析与条件分支测试 in `platform/workflow-graph/src/test/java`（AC: AC-3.1）（FR: FR-6）（Depends: T032）
+- [x] T051 [US3] 编写检查点恢复幂等测试 in `platform/workflow-graph/src/test/java`（AC: AC-3.3）（FR: FR-7）（Depends: T032）
+- [x] T052 [US3] 编写人工介入与修正回退测试（含 quality_status/failure_reason 与 fail 回退断言）in `platform/workflow-graph/src/test/java`（AC: AC-3.2, AC-3.4）（FR: FR-6）（Depends: T032）
 
 ### 实现
 
-- [ ] T053 [US3] 实现工作流定义解析、节点执行与 schema in `platform/workflow-graph/src/main/java`、`contracts/workflow-schema.json`（AC: AC-3.1）（FR: FR-6）（Depends: T050）
-- [ ] T054 [US3] 实现检查点存储与恢复 in `platform/workflow-graph/src/main/java`（AC: AC-3.3）（FR: FR-7）（Depends: T051）
-- [ ] T055 [US3] 实现人工介入暂停/继续 in `platform/workflow-graph/src/main/java`（AC: AC-3.2）（FR: FR-6）（Depends: T052）
-- [ ] T056 [US3] 实现质量门禁与修正回退（quality_status=pass|fail，fail 必须给出 failure_reason 并触发回退）in `platform/workflow-graph/src/main/java`（AC: AC-3.4）（FR: FR-6）（Depends: T053, T054）
+- [x] T053 [US3] 实现工作流定义解析、节点执行与 schema in `platform/workflow-graph/src/main/java`、`contracts/workflow-schema.json`（AC: AC-3.1）（FR: FR-6）（Depends: T050）
+- [x] T054 [US3] 实现检查点存储与恢复 in `platform/workflow-graph/src/main/java`（AC: AC-3.3）（FR: FR-7）（Depends: T051）
+- [x] T055 [US3] 实现人工介入暂停/继续 in `platform/workflow-graph/src/main/java`（AC: AC-3.2）（FR: FR-6）（Depends: T052）
+- [x] T056 [US3] 实现质量门禁与修正回退（quality_status=pass|fail，fail 必须给出 failure_reason 并触发回退）in `platform/workflow-graph/src/main/java`（AC: AC-3.4）（FR: FR-6）（Depends: T053, T054）
 
 **Checkpoint**：暂停状态可查询，恢复后副作用次数不变；工作流 schema 通过契约测试。
 
@@ -160,19 +160,19 @@
 
 ### 测试
 
-- [ ] T060 [P] [US4] 编写权限拒绝与限流测试（固定 60 秒窗口、配置限额与 Retry-After 秒数）in `platform/mcp-gateway/src/test/java`（AC: AC-4.2, AC-4.3）（FR: FR-8）（NFR: NFR-3）（Depends: T021, T022）
-- [ ] T061 [US4] 编写审计记录测试 in `platform/mcp-gateway/src/test/java`（AC: AC-4.4）（FR: FR-8）（NFR: NFR-4）（Depends: T062）
-- [ ] T067 [US4] 编写资源与网络沙箱越界测试 in `platform/mcp-gateway/src/test/java`（AC: AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062）
-- [ ] T141 编写 MCP 信任登记负例测试（未登记 server、版本漂移、scope 扩大与 consent 缺失）in `platform/mcp-gateway/src/test/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062）
+- [x] T060 [P] [US4] 编写权限拒绝与限流测试（固定 60 秒窗口、配置限额与 Retry-After 秒数）in `platform/mcp-gateway/src/test/java`（AC: AC-4.2, AC-4.3）（FR: FR-8）（NFR: NFR-3）（Depends: T021, T022）
+- [x] T061 [US4] 编写审计记录测试 in `platform/mcp-gateway/src/test/java`（AC: AC-4.4）（FR: FR-8）（NFR: NFR-4）（Depends: T062）
+- [x] T067 [US4] 编写资源与网络沙箱越界测试 in `platform/mcp-gateway/src/test/java`（AC: AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062）
+- [x] T141 编写 MCP 信任登记负例测试（未登记 server、版本漂移、scope 扩大与 consent 缺失）in `platform/mcp-gateway/src/test/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062）
 
 ### 实现
 
-- [ ] T062 [US4] 实现 MCP 工具注册与调用客户端 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1）（FR: FR-8）（Depends: T021）
-- [ ] T063 [US4] 实现配置化调用方身份与 scope 校验 in `platform/mcp-gateway/src/main/java`（AC: AC-4.2）（FR: FR-8）（NFR: NFR-3）（Depends: T060）
-- [ ] T064 [US4] 实现固定 60 秒窗口限流器（配置限额与 Retry-After 秒数）in `platform/mcp-gateway/src/main/java`（AC: AC-4.3）（FR: FR-8）（Depends: T060）
-- [ ] T065 [US4] 实现审计记录 in `platform/mcp-gateway/src/main/java`（AC: AC-4.4）（FR: FR-8）（NFR: NFR-4）（Depends: T061）
-- [ ] T066 [US4] 实现调用沙箱隔离 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062, T067）
-- [ ] T134 实现 MCP 信任登记与版本/scope 校验 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T141）
+- [x] T062 [US4] 实现 MCP 工具注册与调用客户端 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1）（FR: FR-8）（Depends: T021）
+- [x] T063 [US4] 实现配置化调用方身份与 scope 校验 in `platform/mcp-gateway/src/main/java`（AC: AC-4.2）（FR: FR-8）（NFR: NFR-3）（Depends: T060）
+- [x] T064 [US4] 实现固定 60 秒窗口限流器（配置限额与 Retry-After 秒数）in `platform/mcp-gateway/src/main/java`（AC: AC-4.3）（FR: FR-8）（Depends: T060）
+- [x] T065 [US4] 实现审计记录 in `platform/mcp-gateway/src/main/java`（AC: AC-4.4）（FR: FR-8）（NFR: NFR-4）（Depends: T061）
+- [x] T066 [US4] 实现调用沙箱隔离 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T062, T067）
+- [x] T134 实现 MCP 信任登记与版本/scope 校验 in `platform/mcp-gateway/src/main/java`（AC: AC-4.1, AC-4.5）（FR: FR-8）（NFR: NFR-3）（Depends: T141）
 
 **Checkpoint**：审计字段齐全；无权限调用不泄露工具是否存在；沙箱越界被拒绝且可审计。
 
@@ -255,12 +255,12 @@
 
 每个示例先写失败测试，再实现最小行为；通过 `./mvnw -pl examples/<module> -am verify` 后，附一条运行命令、测试结果与 traceId。每个示例一个任务、一个 PR。
 
-- [ ] T110 实现并验证 E01 Provider 切换示例 in `examples/provider-switch`（AC: AC-1.1, AC-1.4）（FR: FR-1）（NFR: NFR-9）（Depends: T020, T026, T035）
-- [ ] T111 实现并验证 E02 Function Calling 示例 in `examples/function-calling`（AC: AC-1.1, AC-1.2, AC-1.3）（FR: FR-2, FR-3）（Depends: T022, T025, T035）
-- [ ] T112 实现并验证 E03 MCP 网关示例 in `examples/mcp-gateway`（AC: AC-4.1, AC-4.2, AC-4.3, AC-4.4, AC-4.5）（FR: FR-8）（Depends: T062, T063, T064, T065, T066, T067, T035, T134, T141）
-- [ ] T113 实现并验证 E04 单 Agent 任务闭环示例 in `examples/single-agent-loop`（AC: AC-2.1）（FR: FR-4）（Depends: T032, T034, T035）
+- [x] T110 实现并验证 E01 Provider 切换示例 in `examples/provider-switch`（AC: AC-1.1, AC-1.4）（FR: FR-1）（NFR: NFR-9）（Depends: T020, T026, T035）
+- [x] T111 实现并验证 E02 Function Calling 示例 in `examples/function-calling`（AC: AC-1.1, AC-1.2, AC-1.3）（FR: FR-2, FR-3）（Depends: T022, T025, T035）
+- [x] T112 实现并验证 E03 MCP 网关示例 in `examples/mcp-gateway`（AC: AC-4.1, AC-4.2, AC-4.3, AC-4.4, AC-4.5）（FR: FR-8）（Depends: T062, T063, T064, T065, T066, T067, T035, T134, T141）
+- [x] T113 实现并验证 E04 单 Agent 任务闭环示例 in `examples/single-agent-loop`（AC: AC-2.1）（FR: FR-4）（Depends: T032, T034, T035）
 - [ ] T114 实现并验证 E05 多 Agent 共识示例 in `examples/multi-agent-consensus`（AC: AC-2.2, AC-2.3, AC-2.4）（FR: FR-5）（Depends: T042, T043, T044, T035, T133, T140）
-- [ ] T115 实现并验证 E06 可恢复工作流示例 in `examples/recoverable-workflow`（AC: AC-3.1, AC-3.2, AC-3.3, AC-3.4）（FR: FR-6, FR-7）（Depends: T053, T054, T055, T056, T035）
+- [x] T115 实现并验证 E06 可恢复工作流示例 in `examples/recoverable-workflow`（AC: AC-3.1, AC-3.2, AC-3.3, AC-3.4）（FR: FR-6, FR-7）（Depends: T053, T054, T055, T056, T035）
 - [ ] T116 实现并验证 E07 持久记忆示例 in `examples/persistent-memory`（AC: AC-6.1, AC-6.4, AC-6.5）（FR: FR-12, FR-19）（Depends: T082, T087, T035）
 - [ ] T117 实现并验证 E08 高级 RAG 示例 in `examples/advanced-rag`（AC: AC-6.2, AC-6.3）（FR: FR-12）（Depends: T083, T084, T085, T035）
 - [ ] T118 实现并验证 E09 可观测与评测示例 in `examples/observable-eval`（AC: AC-5.1, AC-5.2, AC-5.3, AC-5.4）（FR: FR-9, FR-10, FR-11）（Depends: T073, T074, T075, T077, T035）
