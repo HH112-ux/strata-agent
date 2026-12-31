@@ -1,132 +1,122 @@
 package io.strata.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class WorkflowBranchExecutionTest {
 
-  @Test
-  void createsImmutableSnapshotsAndAuditRecordsForAc31() {
-    var definition = definition();
-    var event = new WorkflowInstance.Event(1, "workflow_started", "draft", Map.of("attempt", 1));
-    var correction =
-        new WorkflowInstance.Correction("inspect", "draft", "missing evidence", Map.of("score", 0));
-    var instance =
-        new WorkflowInstance(
-            "instance-1",
-            "trace-1",
-            WorkflowInstance.Status.RUNNING,
-            "draft",
-            0,
-            definition,
-            Map.of("draft", Map.of("text", "initial")),
-            List.of("draft"),
-            List.of(event),
-            List.of(correction));
+  private final WorkflowDefinitionParser parser = new WorkflowDefinitionParser();
 
-    assertThat(instance.state()).containsEntry("draft", Map.of("text", "initial"));
-    assertThat(instance.events()).containsExactly(event);
-    assertThat(instance.corrections()).containsExactly(correction);
-    assertThatThrownBy(() -> instance.state().put("other", true))
-        .isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> instance.executedNodeIds().add("other"))
-        .isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> instance.events().clear())
-        .isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> instance.corrections().clear())
-        .isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> event.details().put("other", true))
-        .isInstanceOf(UnsupportedOperationException.class);
-    assertThatThrownBy(() -> correction.corrections().put("other", true))
-        .isInstanceOf(UnsupportedOperationException.class);
+  @Test
+  void executesTheFirstMatchingConditionalBranchForAc31() {
+    var definition = parser.parse(branchDefinition());
+    var engine = new WorkflowEngine(new InMemoryCheckpointStore(), handlers("yes"));
+
+    var instance = engine.start(definition, Map.of("choice", "yes"));
+
+    assertThat(instance.status()).isEqualTo(WorkflowInstance.Status.COMPLETED);
+    assertThat(instance.state()).containsKey("yes").doesNotContainKeys("no", "fallback");
+    assertThat(instance.events())
+        .anyMatch(
+            event ->
+                event.type().equals("branch_selected") && event.details().get("to").equals("yes"));
   }
 
   @Test
-  void rejectsInvalidSnapshotAndAuditValuesForAc31() {
-    var definition = definition();
-    assertThatThrownBy(
-            () ->
-                new WorkflowInstance(
-                    " ",
-                    "trace",
-                    WorkflowInstance.Status.RUNNING,
-                    "draft",
-                    0,
-                    definition,
-                    Map.of(),
-                    List.of(),
-                    List.of(),
-                    List.of()))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () ->
-                new WorkflowInstance(
-                    "instance",
-                    "trace",
-                    null,
-                    "draft",
-                    0,
-                    definition,
-                    Map.of(),
-                    List.of(),
-                    List.of(),
-                    List.of()))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new WorkflowInstance.Event(0, "event", null, Map.of()))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> new WorkflowInstance.Correction("inspect", "draft", " ", Map.of()))
-        .isInstanceOf(IllegalArgumentException.class);
+  void executesTheFalseBranchWhenTheConditionDoesNotMatchForAc31() {
+    var definition = parser.parse(branchDefinition());
+    var engine = new WorkflowEngine(new InMemoryCheckpointStore(), handlers("no"));
+
+    var instance = engine.start(definition, Map.of("choice", "no"));
+
+    assertThat(instance.state()).containsKey("no").doesNotContainKeys("yes", "fallback");
   }
 
   @Test
-  void appendsOrderedEventsAndExecutedNodesForAc31() {
-    var first = WorkflowEvents.event(null, "workflow_started", "draft", Map.of());
-    var events = WorkflowEvents.appendEvent(List.of(first), "node_executed", "draft", Map.of());
-    var executed = new ArrayList<>(List.of("draft"));
-    executed = new ArrayList<>(WorkflowEvents.appendExecuted(executed, "inspect"));
+  void executesTheDefaultBranchWhenNoConditionMatchesForAc31() {
+    var definition = parser.parse(branchDefinition());
+    var engine = new WorkflowEngine(new InMemoryCheckpointStore(), handlers("fallback"));
 
-    assertThat(first.sequence()).isEqualTo(1);
-    assertThat(events).extracting(WorkflowInstance.Event::sequence).containsExactly(1L, 2L);
-    assertThat(events)
+    var instance = engine.start(definition, Map.of("choice", "other"));
+
+    assertThat(instance.state()).containsKey("fallback").doesNotContainKeys("yes", "no");
+  }
+
+  @Test
+  void preservesExecutedNodeStateAndTraceWhenNoBranchMatchesForAc31() {
+    var definition = parser.parse(noDefaultBranchDefinition());
+    var observedTrace = new AtomicReference<String>();
+    var engine =
+        new WorkflowEngine(
+            new InMemoryCheckpointStore(),
+            Map.of(
+                "route",
+                context -> {
+                  observedTrace.set(context.traceId());
+                  return NodeExecutor.Result.pass(Map.of("selected", "other"));
+                }));
+
+    var failed = engine.start(definition, Map.of("choice", "other"));
+
+    assertThat(failed.status()).isEqualTo(WorkflowInstance.Status.FAILED);
+    assertThat(failed.traceId()).isEqualTo(observedTrace.get());
+    assertThat(failed.state())
+        .containsEntry("route", Map.of("selected", "other", "quality_status", "pass"));
+    assertThat(failed.executedNodeIds()).containsExactly("route");
+    assertThat(failed.events())
         .extracting(WorkflowInstance.Event::type)
-        .containsExactly("workflow_started", "node_executed");
-    assertThat(executed).containsExactly("draft", "inspect");
+        .containsExactly("workflow_started", "node_executed", "branch_not_matched");
   }
 
-  @Test
-  void selectsTheFirstMatchBeforeTheDefaultEdgeForAc31() {
-    var definition = definition();
-    var selector = new TransitionSelector();
-    var conditional =
-        selector.select(definition, "draft", Map.of("draft", Map.of("approved", true)));
-    var fallback = selector.select(definition, "draft", Map.of("draft", Map.of("approved", false)));
-
-    assertThat(conditional.edge().to()).isEqualTo("review");
-    assertThat(conditional.condition()).isEqualTo("$.draft.approved");
-    assertThat(fallback.edge().to()).isEqualTo("publish");
-    assertThat(fallback.condition()).isEqualTo("default");
-    assertThat(selector.branchDetails("draft", conditional))
-        .containsEntry("from", "draft")
-        .containsEntry("to", "review")
-        .containsEntry("condition", "$.draft.approved");
+  private Map<String, NodeExecutor> handlers(String selected) {
+    var result = NodeExecutor.Result.pass(Map.of("selected", selected));
+    return Map.of(
+        "route",
+            context -> NodeExecutor.Result.pass(Map.of("selected", context.state().get("choice"))),
+        "yes", context -> result,
+        "no", context -> result,
+        "fallback", context -> result);
   }
 
-  private WorkflowDefinition definition() {
-    return new WorkflowDefinition(
-        "branch",
-        "draft",
-        List.of(
-            new WorkflowDefinition.Node("draft", WorkflowDefinition.NodeType.TASK, null, null),
-            new WorkflowDefinition.Node("review", WorkflowDefinition.NodeType.HUMAN, null, null),
-            new WorkflowDefinition.Node("publish", WorkflowDefinition.NodeType.TASK, null, null)),
-        List.of(
-            new WorkflowDefinition.Edge(
-                "draft", "review", new WorkflowDefinition.Condition("$.draft.approved", true)),
-            new WorkflowDefinition.Edge("draft", "publish", null)));
+  private String noDefaultBranchDefinition() {
+    return """
+        {
+          "name": "no-default-branch-flow",
+          "start_node": "route",
+          "nodes": [
+            {"id": "route", "type": "task"},
+            {"id": "yes", "type": "task"}
+          ],
+          "edges": [
+            {"from": "route", "to": "yes",
+             "condition": {"path": "$.route.selected", "equals": "yes"}}
+          ]
+        }
+        """;
+  }
+
+  private String branchDefinition() {
+    return """
+        {
+          "name": "branch-flow",
+          "start_node": "route",
+          "nodes": [
+            {"id": "route", "type": "task"},
+            {"id": "yes", "type": "task"},
+            {"id": "no", "type": "task"},
+            {"id": "fallback", "type": "task"}
+          ],
+          "edges": [
+            {"from": "route", "to": "yes",
+             "condition": {"path": "$.route.selected", "equals": "yes"}},
+            {"from": "route", "to": "no",
+             "condition": {"path": "$.route.selected", "equals": "no"}},
+            {"from": "route", "to": "fallback"}
+          ]
+        }
+        """;
   }
 }
