@@ -120,16 +120,16 @@
 
 ### 测试
 
-- [ ] T040 [P] [US2] 编写消息路由与超时降级测试 in `platform/agent-collab/src/test/java`（AC: AC-2.2, AC-2.4）（FR: FR-5）（NFR: NFR-2）（Depends: T032）
-- [ ] T041 [US2] 编写确定性冲突裁决测试：覆盖 confidence 必填且为 0–1、缺失置信度或证据不可定位/回放的结论排除、违规结论排除、可验证证据条数优先、置信度次优排序、唯一胜者输出，以及双项并列或无合规结论时转待人工 in `platform/agent-collab/src/test/java`（AC: AC-2.3）（FR: FR-5）（Depends: T032）
-- [ ] T140 编写多 Agent 消息认证负例测试（伪造发送方、篡改消息、重放与跨角色路由）in `platform/agent-collab/src/test/java`（AC: AC-2.2）（FR: FR-5）（NFR: NFR-3）（Depends: T042）
+- [x] T040 [P] [US2] 编写消息路由与超时降级测试 in `platform/agent-collab/src/test/java`（AC: AC-2.2, AC-2.4）（FR: FR-5）（NFR: NFR-2）（Depends: T032）
+- [x] T041 [US2] 编写确定性冲突裁决测试：覆盖 confidence 必填且为 0–1、缺失置信度或证据不可定位/回放的结论排除、违规结论排除、可验证证据条数优先、置信度次优排序、唯一胜者输出，以及双项并列或无合规结论时转待人工 in `platform/agent-collab/src/test/java`（AC: AC-2.3）（FR: FR-5）（Depends: T032）
+- [x] T140 编写多 Agent 消息认证负例测试（伪造发送方、篡改消息、重放与跨角色路由）in `platform/agent-collab/src/test/java`（AC: AC-2.2）（FR: FR-5）（NFR: NFR-3）（Depends: T042）
 
 ### 实现
 
-- [ ] T042 [US2] 实现角色注册与消息路由 in `platform/agent-collab/src/main/java`（AC: AC-2.2）（FR: FR-5）（NFR: NFR-5）（Depends: T040）
-- [ ] T043 [US2] 实现确定性裁决器与共识输出：先过滤违反权限/安全硬约束的结论，再要求 confidence 为 0–1 且 evidence ID 可定位/回放，按可验证证据条数、置信度依次降序排序，唯一第一名才输出，并列第一或无合规结论均标记待人工，并记录排除原因与排序值 in `platform/agent-collab/src/main/java`（AC: AC-2.3）（FR: FR-5）（Depends: T041）
-- [ ] T044 [US2] 实现单 Agent 失败降级与待人工标记（仅只读/幂等工作且存在可用备选 Agent 时最多重试一次）in `platform/agent-collab/src/main/java`（AC: AC-2.4）（FR: FR-5）（NFR: NFR-2）（Depends: T042）
-- [ ] T133 实现多 Agent 消息认证与防伪造校验 in `platform/agent-collab/src/main/java`（AC: AC-2.2）（FR: FR-5）（NFR: NFR-3）（Depends: T140）
+- [x] T042 [US2] 实现角色注册与消息路由 in `platform/agent-collab/src/main/java`（AC: AC-2.2）（FR: FR-5）（NFR: NFR-5）（Depends: T040）
+- [x] T043 [US2] 实现确定性裁决器与共识输出：先过滤违反权限/安全硬约束的结论，再要求 confidence 为 0–1 且 evidence ID 可定位/回放，按可验证证据条数、置信度依次降序排序，唯一第一名才输出，并列第一或无合规结论均标记待人工，并记录排除原因与排序值 in `platform/agent-collab/src/main/java`（AC: AC-2.3）（FR: FR-5）（Depends: T041）
+- [x] T044 [US2] 实现单 Agent 失败降级与待人工标记（仅只读/幂等工作且存在可用备选 Agent 时最多重试一次）in `platform/agent-collab/src/main/java`（AC: AC-2.4）（FR: FR-5）（NFR: NFR-2）（Depends: T042）
+- [x] T133 实现多 Agent 消息认证与防伪造校验 in `platform/agent-collab/src/main/java`（AC: AC-2.2）（FR: FR-5）（NFR: NFR-3）（Depends: T140）
 
 **Checkpoint**：协作任务可独立演示；裁决理由可查；失败任务终态为完成或待人工。
 
@@ -259,7 +259,7 @@
 - [x] T111 实现并验证 E02 Function Calling 示例 in `examples/function-calling`（AC: AC-1.1, AC-1.2, AC-1.3）（FR: FR-2, FR-3）（Depends: T022, T025, T035）
 - [ ] T112 实现并验证 E03 MCP 网关示例 in `examples/mcp-gateway`（AC: AC-4.1, AC-4.2, AC-4.3, AC-4.4, AC-4.5）（FR: FR-8）（Depends: T062, T063, T064, T065, T066, T067, T035, T134, T141）
 - [x] T113 实现并验证 E04 单 Agent 任务闭环示例 in `examples/single-agent-loop`（AC: AC-2.1）（FR: FR-4）（Depends: T032, T034, T035）
-- [ ] T114 实现并验证 E05 多 Agent 共识示例 in `examples/multi-agent-consensus`（AC: AC-2.2, AC-2.3, AC-2.4）（FR: FR-5）（Depends: T042, T043, T044, T035, T133, T140）
+- [x] T114 实现并验证 E05 多 Agent 共识示例 in `examples/multi-agent-consensus`（AC: AC-2.2, AC-2.3, AC-2.4）（FR: FR-5）（Depends: T042, T043, T044, T035, T133, T140）
 - [ ] T115 实现并验证 E06 可恢复工作流示例 in `examples/recoverable-workflow`（AC: AC-3.1, AC-3.2, AC-3.3, AC-3.4）（FR: FR-6, FR-7）（Depends: T053, T054, T055, T056, T035）
 - [ ] T116 实现并验证 E07 持久记忆示例 in `examples/persistent-memory`（AC: AC-6.1, AC-6.4, AC-6.5）（FR: FR-12, FR-19）（Depends: T082, T087, T035）
 - [ ] T117 实现并验证 E08 高级 RAG 示例 in `examples/advanced-rag`（AC: AC-6.2, AC-6.3）（FR: FR-12）（Depends: T083, T084, T085, T035）
