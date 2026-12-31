@@ -2,6 +2,8 @@ package io.strata.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.strata.agent.tool.ToolInput;
+import io.strata.agent.tool.ToolResult;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +18,7 @@ class ToolExecutorTest {
 
   @Test
   void rejectsUnregisteredTool() {
-    var executor = new ToolExecutor(new ToolRegistry(), audit, 1);
+    var executor = new ControlledToolExecutor(new ToolRegistry(), audit, 1);
 
     var result = executor.execute(new ToolInput("missing", Map.of(), Set.of(), "trace-1"));
 
@@ -36,7 +38,7 @@ class ToolExecutorTest {
             1024,
             1,
             input -> ToolResult.success("ok"));
-    var executor = new ToolExecutor(registry, audit, 1);
+    var executor = new ControlledToolExecutor(registry, audit, 1);
 
     var result = executor.execute(new ToolInput("lookup", Map.of(), Set.of(), "trace-2"));
 
@@ -57,7 +59,7 @@ class ToolExecutorTest {
               sleep(500);
               return ToolResult.success("late");
             });
-    var executor = new ToolExecutor(registry, audit, 1);
+    var executor = new ControlledToolExecutor(registry, audit, 1);
 
     long start = System.nanoTime();
     var result = executor.execute(new ToolInput("slow", Map.of(), Set.of("read"), "trace-3"));
@@ -79,7 +81,7 @@ class ToolExecutorTest {
             4,
             1,
             input -> ToolResult.success("12345"));
-    var executor = new ToolExecutor(registry, audit, 1);
+    var executor = new ControlledToolExecutor(registry, audit, 1);
 
     var result = executor.execute(new ToolInput("large", Map.of(), Set.of("read"), "trace-4"));
 
@@ -107,7 +109,7 @@ class ToolExecutorTest {
               }
               return ToolResult.success("done");
             });
-    var executor = new ToolExecutor(registry, audit, 1);
+    var executor = new ControlledToolExecutor(registry, audit, 1);
     var first =
         Thread.ofPlatform()
             .start(
@@ -134,7 +136,7 @@ class ToolExecutorTest {
             1024,
             1,
             input -> ToolResult.success("ok"));
-    var executor = new ToolExecutor(registry, audit, 1);
+    var executor = new ControlledToolExecutor(registry, audit, 1);
 
     var result =
         executor.execute(new ToolInput("lookup", Map.of("q", "strata"), Set.of("read"), "trace-6"));

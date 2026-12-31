@@ -1,4 +1,4 @@
-package io.strata.tool;
+package io.strata.agent.tool;
 
 import java.util.Map;
 import java.util.Set;
