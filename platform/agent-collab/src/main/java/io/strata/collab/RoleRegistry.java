@@ -13,6 +13,7 @@ public final class RoleRegistry {
 
   private final Map<String, RegisteredRole> roles = new ConcurrentHashMap<>();
   private final Map<String, byte[]> authenticationKeys = new ConcurrentHashMap<>();
+  private final Map<String, OpinionHandler> opinionHandlers = new ConcurrentHashMap<>();
 
   /** Creates an empty role registry. */
   public RoleRegistry() {}
@@ -39,6 +40,28 @@ public final class RoleRegistry {
   }
 
   /**
+   * Registers a role whose handler returns authenticated consensus metadata.
+   *
+   * @param role role policy
+   * @param handler role implementation
+   * @param authenticationKey HMAC key of at least 32 bytes
+   */
+  public void registerOpinionHandler(
+      AgentRole role, OpinionHandler handler, byte[] authenticationKey) {
+    if (handler == null) {
+      throw new IllegalArgumentException("handler must not be null");
+    }
+    register(
+        role,
+        message -> {
+          var output = handler.handle(message);
+          return output == null ? null : output.result();
+        },
+        authenticationKey);
+    opinionHandlers.put(role.id(), handler);
+  }
+
+  /**
    * Finds a registered role.
    *
    * @param roleId role identifier
@@ -62,6 +85,10 @@ public final class RoleRegistry {
   byte[] authenticationKey(String roleId) {
     var key = authenticationKeys.get(roleId);
     return key == null ? null : key.clone();
+  }
+
+  OpinionHandler opinionHandler(String roleId) {
+    return opinionHandlers.get(roleId);
   }
 
   /**
