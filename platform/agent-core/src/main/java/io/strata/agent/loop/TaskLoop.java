@@ -56,7 +56,20 @@ public final class TaskLoop {
    * @return task outcome
    */
   public AgentResult run(AgentTask task) {
-    var traceId = UUID.randomUUID().toString();
+    return run(task, UUID.randomUUID().toString());
+  }
+
+  /**
+   * Runs one task with a caller-provided trace identifier.
+   *
+   * @param task task policy
+   * @param traceId trace identifier
+   * @return task outcome
+   */
+  public AgentResult run(AgentTask task, String traceId) {
+    if (traceId == null || traceId.isBlank()) {
+      throw new IllegalArgumentException("traceId must not be blank");
+    }
     var budget = new BudgetGuard(task.maxTokens(), task.maxCostUsd(), task.costPerTokenUsd());
     context.clear();
     context.add("user", task.input());
