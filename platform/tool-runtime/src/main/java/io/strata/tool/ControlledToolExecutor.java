@@ -1,6 +1,9 @@
 package io.strata.tool;
 
 import io.strata.agent.error.ErrorCode;
+import io.strata.agent.tool.ToolExecutor;
+import io.strata.agent.tool.ToolInput;
+import io.strata.agent.tool.ToolResult;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -13,7 +16,7 @@ import java.util.concurrent.TimeoutException;
  *
  * @author Caspian
  */
-public final class ToolExecutor implements AutoCloseable {
+public final class ControlledToolExecutor implements ToolExecutor {
 
   private final ToolRegistry registry;
   private final ToolAudit audit;
@@ -27,7 +30,7 @@ public final class ToolExecutor implements AutoCloseable {
    * @param audit audit sink
    * @param workerThreads maximum worker threads
    */
-  public ToolExecutor(ToolRegistry registry, ToolAudit audit, int workerThreads) {
+  public ControlledToolExecutor(ToolRegistry registry, ToolAudit audit, int workerThreads) {
     if (registry == null || audit == null) {
       throw new IllegalArgumentException("registry and audit must not be null");
     }

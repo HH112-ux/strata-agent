@@ -1,5 +1,8 @@
 package io.strata.tool;
 
+import io.strata.agent.tool.ToolInput;
+import io.strata.agent.tool.ToolResult;
+
 /**
  * Executes a registered tool without exposing shell or process APIs.
  *
